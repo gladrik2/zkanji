@@ -1,0 +1,8 @@
+[Desktop Entry]
+Type=Application
+Name=zkanji
+Comment=Japanese dictionary and study application
+Exec=zkanji
+Icon=zkanji
+Terminal=false
+Categories=Education;Languages;

@@ -1976,6 +1976,12 @@ WordGroups::GroupBase* GroupCategory<T>::createGroup(QString name)
     return new T(this, name);
 }
 
+// These template members are defined here and called from other translation units.
+template WordGroupCategory* GroupCategory<WordGroup>::categories(int);
+template KanjiGroupCategory* GroupCategory<KanjiGroup>::categories(int);
+template WordGroup* GroupCategory<WordGroup>::groupFromEncodedName(const QString&, int, int, bool);
+template KanjiGroup* GroupCategory<KanjiGroup>::groupFromEncodedName(const QString&, int, int, bool);
+
 
 //-------------------------------------------------------------
 

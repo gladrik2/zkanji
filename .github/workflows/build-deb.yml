@@ -1,0 +1,46 @@
+name: Build .deb package
+
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build-deb:
+    runs-on: ubuntu-24.04
+
+    steps:
+      - name: Install build dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends \
+            build-essential ca-certificates curl dpkg-dev git pkg-config unzip \
+            libqt5svg5-dev libqt5x11extras5-dev libx11-dev libxcb1-dev \
+            qtbase5-dev qttools5-dev-tools
+
+      - uses: actions/checkout@v6
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Build and package zkanji
+        id: package
+        shell: bash
+        run: |
+          bash packaging/debian/build.sh dist
+          packages=(dist/*.deb)
+          test "${#packages[@]}" -eq 1
+          test -f "${packages[0]}"
+          printf 'filename=%s\n' "${packages[0]##*/}" >> "$GITHUB_OUTPUT"
+
+      - name: Upload Debian package
+        uses: actions/upload-artifact@v7
+        with:
+          name: ${{ steps.package.outputs.filename }}
+          path: dist/${{ steps.package.outputs.filename }}
+          if-no-files-found: error
+          archive: false
+          overwrite: true
