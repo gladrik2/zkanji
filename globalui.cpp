@@ -14,6 +14,9 @@
 #include <QFormLayout>
 #include <QSplitter>
 #include <QDesktopWidget>
+#include <QStyleFactory>
+#include <QTimer>
+#include <QToolTip>
 
 #include "globalui.h"
 #include "zui.h"
@@ -49,6 +52,9 @@
 #include "wordtodictionaryform.h"
 #include "languages.h"
 #include "languagesettings.h"
+#ifdef Q_OS_LINUX
+#include "gtkpalette.h"
+#endif
 
 //// Mode button icon image width.
 //static const int _iconW = 16;
@@ -132,11 +138,12 @@ GlobalUI::GlobalUI(QObject *parent) : base(parent), kanjiinfo(nullptr), infobloc
     if (i != nullptr)
         throw "Code should only contain a single instance of this.";
     i = this;
+    desktopStyle = qApp->style()->objectName();
 
     //connect(&ZKanji::wordfilters(), &WordAttributeFilterList::filterErased, this, &GlobalUI::wordFilterErased);
 
     //connect(qApp, &QApplication::applicationStateChanged, this, &GlobalUI::appStateChanged);
-    connect(qApp, &QApplication::paletteChanged, this, &GlobalUI::applySettings);
+    connect(qApp, &QApplication::paletteChanged, this, [this] { systemColorsChanged(true); });
     connect(qApp, &QApplication::focusChanged, this, &GlobalUI::appFocusChanged);
     connect(qApp, &QApplication::aboutToQuit, this, &GlobalUI::saveBeforeQuit);
     qApp->installEventFilter(this);
@@ -606,7 +613,7 @@ int GlobalUI::activeDictionaryIndex() const
 
 void GlobalUI::applySettings()
 {
-    checkColorTheme();
+    applyColorScheme();
     //applyStyleSheet();
     emit settingsChanged();
 
@@ -614,18 +621,150 @@ void GlobalUI::applySettings()
         zLang->setLanguage(Settings::language);
 }
 
-void GlobalUI::applyStyleSheet()
+const QPalette &GlobalUI::systemPalette() const
 {
-    // Changing the qApp style sheet is VERY slow, so we only do it if it actually needs to change.
+    return desktopPalette;
+}
 
-    static QColor oldbgcol = QColor();
-    QColor bgcol = Settings::colors.lighttheme ? qApp->palette().color(QPalette::Active, QPalette::Base).darker(115) : qApp->palette().color(QPalette::Active, QPalette::Base).lighter(115);
+QPalette GlobalUI::captureSystemPalette()
+{
+    // Read through Qt so that an OS change during an explicit scheme is included.
+    // Palette changes here are synchronous, so widgets repaint only after restoration.
+    FlagGuard<bool> guard(&changingPalette, true, false);
+    const QPalette effective = qApp->palette();
+    const bool overridden = paletteOverridden;
+    if (fusionOverride)
+        QApplication::setStyle(desktopStyle);
 
-    if (bgcol == oldbgcol)
+    readSystemPalette();
+    if (fusionOverride)
+        QApplication::setStyle(QStringLiteral("Fusion"));
+    if (overridden)
+        QApplication::setPalette(effective);
+    paletteOverridden = overridden;
+    return desktopPalette;
+}
+
+void GlobalUI::readSystemPalette()
+{
+    if (paletteOverridden)
+    {
+        // On Qt 5 an unresolved palette releases the application override and
+        // resolves against the current platform palette and style.
+        QApplication::setPalette(QPalette());
+        paletteOverridden = false;
+    }
+    desktopPalette = qApp->palette();
+
+#ifdef Q_OS_LINUX
+    const QByteArray platformTheme = qgetenv("QT_QPA_PLATFORMTHEME").toLower();
+    const QString desktops = (QString::fromLocal8Bit(qgetenv("XDG_CURRENT_DESKTOP")) +
+        QLatin1Char(':') + QString::fromLocal8Bit(qgetenv("DESKTOP_SESSION"))).toLower();
+    const bool gtkDesktop = desktops.contains(QStringLiteral("xfce")) || desktops.contains(QStringLiteral("cinnamon")) ||
+        desktops.contains(QStringLiteral("mate")) || desktops.contains(QStringLiteral("gnome")) ||
+        desktops.contains(QStringLiteral("lxde")) || desktops.contains(QStringLiteral("budgie"));
+    if (QGuiApplication::platformName() != QLatin1String("xcb") ||
+        !(platformTheme == "gtk3" || (platformTheme.isEmpty() && gtkDesktop)))
         return;
 
-    oldbgcol = bgcol;
+    // Keep a real platform/theme palette when Qt is already receiving one.
+    QPalette stylePalette = qApp->style()->standardPalette();
+    qApp->style()->polish(stylePalette);
+    for (auto role : { QPalette::Window, QPalette::WindowText, QPalette::Base, QPalette::Text, QPalette::Highlight, QPalette::HighlightedText })
+        if (desktopPalette.color(QPalette::Active, role) != stylePalette.color(QPalette::Active, role))
+            return;
 
+    if (!gtkPalette)
+        gtkPalette.reset(new GtkDesktopPalette([this] { systemColorsChanged(); }));
+    desktopPalette = gtkPalette->palette(desktopPalette);
+#endif
+}
+
+void GlobalUI::applyColorScheme(bool desktopChanged)
+{
+    using Scheme = ColorSettings::Scheme;
+    FlagGuard<bool> guard(&changingPalette, true, false);
+
+    const QPalette previous = qApp->palette();
+    const Scheme scheme = Settings::colors.scheme;
+    const bool builtIn = scheme == Scheme::Light || scheme == Scheme::Dark;
+    if (!builtIn && fusionOverride)
+    {
+        QApplication::setStyle(desktopStyle);
+        fusionOverride = false;
+    }
+    const bool frozenCustom = scheme == Scheme::Custom && Settings::colors.hasCustomBase;
+    if (!colorsInitialized || (!builtIn && (desktopChanged || appliedScheme != scheme || (appliedCustomBase && !frozenCustom))))
+        readSystemPalette();
+
+    if (builtIn && !fusionOverride)
+    {
+        const QString currentStyle = qApp->style()->objectName();
+        const QStringList styles = QStyleFactory::keys();
+        // The application stylesheet wraps the base style and may hide its name.
+        if (styles.contains(currentStyle, Qt::CaseInsensitive))
+            desktopStyle = currentStyle;
+        // Only replace styles we can recreate when returning to System.
+        if (desktopStyle.compare(QLatin1String("Fusion"), Qt::CaseInsensitive) != 0 &&
+            styles.contains(desktopStyle, Qt::CaseInsensitive))
+            fusionOverride = QApplication::setStyle(QStringLiteral("Fusion")) != nullptr;
+    }
+
+    QPalette palette = desktopPalette;
+    if (builtIn)
+        palette = Settings::builtInPalette(scheme == Scheme::Light);
+    else if (scheme == Scheme::Custom)
+        palette = Settings::customPalette(desktopPalette, Settings::colors);
+
+    // An unresolved target is Qt's native palette. Leave it inherited.
+    const bool overridePalette = palette.resolve() != 0;
+    if (overridePalette)
+    {
+        const QPalette current = qApp->palette();
+        if (current != palette || current.resolve() != palette.resolve())
+            QApplication::setPalette(palette);
+    }
+    else if (paletteOverridden)
+        QApplication::setPalette(QPalette());
+
+    paletteOverridden = overridePalette;
+    appliedScheme = scheme;
+    appliedCustomBase = frozenCustom;
+    colorsInitialized = true;
+    checkColorTheme();
+
+    // Refresh the cached palette() expressions in Qt's stylesheet renderer.
+    if ((desktopChanged || previous != qApp->palette()) && !qApp->styleSheet().isEmpty())
+        qApp->setStyleSheet(qApp->styleSheet());
+    if (QToolTip::palette() != qApp->palette())
+        QToolTip::setPalette(qApp->palette());
+}
+
+void GlobalUI::systemColorsChanged(bool applicationPaletteChanged)
+{
+    using Scheme = ColorSettings::Scheme;
+    const auto followsDesktop = [] {
+        return Settings::colors.scheme == Scheme::System ||
+            (Settings::colors.scheme == Scheme::Custom && !Settings::colors.hasCustomBase);
+    };
+    if (!colorsInitialized || changingPalette || paletteUpdatePending || (!applicationPaletteChanged && !followsDesktop()))
+        return;
+
+    paletteUpdatePending = true;
+    QTimer::singleShot(0, this, [this, followsDesktop] {
+        paletteUpdatePending = false;
+        const bool inherit = followsDesktop();
+        const QPalette oldPalette = qApp->palette();
+        applyColorScheme(inherit);
+        // A platform theme may have already installed the new palette directly.
+        // Refresh cached drawing colors and restore explicit schemes if needed.
+        if (oldPalette != qApp->palette() || (inherit && (!paletteOverridden || appliedScheme == ColorSettings::Scheme::Custom)))
+            emit settingsChanged();
+    });
+}
+
+void GlobalUI::applyStyleSheet()
+{
     int scrollw = qApp->style()->pixelMetric(QStyle::PM_ScrollBarExtent);
     int scrollbtnw = scrollw;
     int scaledscrollw = Settings::scaled(scrollw);
@@ -633,7 +772,7 @@ void GlobalUI::applyStyleSheet()
 
     qApp->setStyleSheet(QString("QScrollBar:vertical { width: %1px; } QScrollBar:horizontal { height: %1px; } ").arg(scaledscrollw) %
         QString("QScrollBar::add-line:vertical { height: %1px; } QScrollBar::sub-line:vertical { height: %1px; } QScrollBar::add-line:horizontal { width: %1px; } QScrollBar::sub-line:horizontal { width: %1px; } ").arg(scaledscrollbtnw) %
-        QString("QSplitter::handle { background-color: %1; } ").arg(bgcol.name()));
+        QStringLiteral("QSplitter::handle { background-color: palette(mid); }"));
 }
 
 void GlobalUI::scaleWidget(QWidget *w)
@@ -835,6 +974,9 @@ bool GlobalUI::isInTray() const
 bool GlobalUI::eventFilter(QObject *obj, QEvent *e)
 {
     static bool closeeventing = false;
+
+    if (e->type() == QEvent::ThemeChange)
+        systemColorsChanged();
 
     if (e->type() == QEvent::Close && !closeeventing)
     {
@@ -1541,8 +1683,8 @@ void GlobalUI::saveSettingsAndStates()
 
 void GlobalUI::loadSettings()
 {
-    checkColorTheme();
     Settings::loadSettingsFromFile();
+    applyColorScheme();
 }
 
 void GlobalUI::loadStates()
@@ -1552,8 +1694,7 @@ void GlobalUI::loadStates()
 
 void GlobalUI::checkColorTheme()
 {
-    QColor basecolor = qApp->palette().color(QPalette::Active, QPalette::Base);
-    Settings::colors.lighttheme = basecolor.red() + basecolor.green() + basecolor.blue() > 128 * 3;
+    Settings::colors.lighttheme = Settings::isLightPalette(qApp->palette());
 }
 
 void GlobalUI::showPopup(int which)

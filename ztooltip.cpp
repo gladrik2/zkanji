@@ -16,6 +16,7 @@
 #include <qdatetime.h>
 #include "ztooltip.h"
 #include "zkanjimain.h"
+#include "globalui.h"
 
 #ifdef Q_OS_WIN
 #include "windows.h"
@@ -45,6 +46,7 @@ ZToolTip::ZToolTip(const QPoint &screenpos, QWidget *content, QWidget *owner, co
     setForegroundRole(QPalette::ToolTipText);
     setBackgroundRole(QPalette::ToolTipBase);
     setPalette(QToolTip::palette());
+    connect(gUI, &GlobalUI::settingsChanged, this, [this] { setPalette(QToolTip::palette()); });
     
     content->setParent(this);
     QBoxLayout *layout = new QBoxLayout(QBoxLayout::LeftToRight, this);

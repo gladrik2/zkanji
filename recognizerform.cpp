@@ -72,7 +72,7 @@ RecognizerArea::RecognizerArea(QWidget *parent) : base(parent), grid(true), matc
     setAutoFillBackground(false);
     setAttribute(Qt::WA_OpaquePaintEvent);
 
-    //connect(qApp, &QGuiApplication::focusWindowChanged, this, static_cast<void(QWidget::*)(void)>(&QWidget::update));
+    connect(gUI, &GlobalUI::settingsChanged, this, QOverload<>::of(&QWidget::update));
 }
 
 RecognizerArea::~RecognizerArea()
@@ -154,7 +154,9 @@ void RecognizerArea::paintEvent(QPaintEvent *event)
 
     QStylePainter p(this);
 
-    p.fillRect(rect(), Settings::textColor(this, ColorSettings::Bg));
+    const QColor background = Settings::textColor(this, ColorSettings::Bg);
+    const QColor ink = Settings::textColor(this, ColorSettings::Text);
+    p.fillRect(rect(), background);
     p.setRenderHint(QPainter::Antialiasing, true);
     p.translate(area.left() + ((area.width() % 2) ? 0. : 0.5), area.top() + ((area.width() % 2) ? 0. : 0.5));
 
@@ -163,7 +165,7 @@ void RecognizerArea::paintEvent(QPaintEvent *event)
     //opts.showDecorationSelected = true;
     //int gridHint = p.style()->styleHint(QStyle::SH_Table_GridLineColor, &opts, this);
     QColor gridcolor = Settings::uiColor(ColorSettings::Grid);
-    QColor textcolor = mixColors(Settings::textColor(this, ColorSettings::Bg), Settings::textColor(this, ColorSettings::Text), 0.7);
+    QColor textcolor = Settings::readableColor(mixColors(background, ink, 0.6), background, ink);
 
     double hx = area.width() / 20.;
 
@@ -196,10 +198,10 @@ void RecognizerArea::paintEvent(QPaintEvent *event)
         p.drawText(QRectF(hx * 3, hx * 3, area.width() - hx * 6, area.height() - hx * 6), Qt::AlignLeft | Qt::AlignTop | Qt::TextWordWrap, instructions());
     }
 
-    p.setPen(Settings::textColor(this, ColorSettings::Text));
+    p.setPen(ink);
     // Paint the strokes already in drawn.
     for (int ix = 0, siz = std::min(tosigned(strokes.size()), strokepos); ix != siz; ++ix)
-        paintStroke(ix, p, Settings::textColor(this, ColorSettings::Text), event->rect());
+        paintStroke(ix, p, ink, event->rect());
 
     // Paint the currently drawn stroke.
     if (newstroke.size() > 1)

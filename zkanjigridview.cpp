@@ -79,8 +79,6 @@ ZKanjiGridView::ZKanjiGridView(QWidget *parent) : base(parent), itemmodel(nullpt
 
     connect(gUI, &GlobalUI::settingsChanged, this, &ZKanjiGridView::settingsChanged);
     connect(gUI, &GlobalUI::dictionaryToBeRemoved, this, &ZKanjiGridView::dictionaryToBeRemoved);
-
-    Settings::updatePalette(this);
 }
 
 ZKanjiGridView::~ZKanjiGridView()
@@ -209,8 +207,6 @@ int ZKanjiGridView::cellSize()
 
 void ZKanjiGridView::settingsChanged()
 {
-    Settings::updatePalette(this);
-
     cellsize = Settings::scaled(std::ceil(Settings::fonts.kanjifontsize / 0.7));
     recompute(viewport()->size());
     recompute(viewport()->size());
@@ -1107,38 +1103,32 @@ void ZKanjiGridView::paintEvent(QPaintEvent *event)
             continue;
 
         bool sel = selected(drawpos);
+        const QColor cellBackground = itemmodel->backColorAt(drawpos);
+        QColor ink = itemmodel->textColorAt(drawpos);
         if (!sel)
         {
-            QColor c = itemmodel->textColorAt(drawpos);
-            if (!c.isValid())
+            const QColor background = cellBackground.isValid() ? cellBackground : bgcolor;
+            if (!ink.isValid())
             {
                 if (dict->kanjiWordCount(itemmodel->kanjiAt(drawpos)) == 0)
-                    c = Settings::uiColor(ColorSettings::KanjiNoWords);
+                    ink = Settings::uiColor(ColorSettings::KanjiNoWords, background, textcolor);
                 else
-                    c = textcolor; // opts.palette.color(colorgrp, QPalette::Text);
+                    ink = cellBackground.isValid() ? Settings::readableColor(textcolor, background, textcolor) : textcolor;
             }
-            p.setPen(c);
-            c = itemmodel->backColorAt(drawpos);
-            if (!c.isValid())
-                c = bgcolor; // opts.palette.color(colorgrp, QPalette::Base);
-            p.setBrush(c);
+            p.setPen(ink);
+            p.setBrush(background);
         }
         else
         {
-            QColor cc = itemmodel->textColorAt(drawpos);
-            QColor c = seltextcolor;
-            if (!cc.isValid() && dict->kanjiWordCount(itemmodel->kanjiAt(drawpos)) == 0)
-                cc = Settings::uiColor(ColorSettings::KanjiNoWords);
-            if (cc.isValid())
-                c = colorFromBase(textcolor, c, cc);
-            p.setPen(c);
-
-            c = selcolor;
-            cc = itemmodel->backColorAt(drawpos);
-            if (cc.isValid())
-                c = colorFromBase(bgcolor, c, cc);
-
-            p.setBrush(c);
+            const QColor background = cellBackground.isValid() ? colorFromBase(bgcolor, selcolor, cellBackground) : selcolor;
+            if (!ink.isValid() && dict->kanjiWordCount(itemmodel->kanjiAt(drawpos)) == 0)
+                ink = Settings::uiColor(ColorSettings::KanjiNoWords);
+            if (ink.isValid())
+                ink = colorFromBase(textcolor, seltextcolor, ink);
+            else
+                ink = seltextcolor;
+            p.setPen(Settings::readableColor(ink, background, seltextcolor));
+            p.setBrush(background);
         }
         p.fillRect(QRect(x, y, cellsize - 1, cellsize - 1), p.brush());
 

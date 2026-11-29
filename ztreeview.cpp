@@ -32,7 +32,6 @@ ZTreeView::ZTreeView(QWidget *parent) : base(parent), alldeselect(false)
     connect(this, &base::expanded, this, &ZTreeView::indexExpanded);
     connect(gUI, &GlobalUI::settingsChanged, this, &ZTreeView::settingsChanged);
 
-    Settings::updatePalette(this);
 
     header()->setVisible(false);
     setUniformRowHeights(true);
@@ -152,7 +151,7 @@ void ZTreeView::setCurrentItem(TreeItem *item)
 
 void ZTreeView::settingsChanged()
 {
-    Settings::updatePalette(this);
+    viewport()->update();
 }
 
 void ZTreeView::currentChanged(const QModelIndex &current, const QModelIndex &previous)
@@ -721,8 +720,7 @@ void GroupTreeView::dragEnterEvent(QDragEnterEvent *e)
         e->accept();
 
         // Preventing hovered items to repaint with a default hover selection background.
-        setStyleSheet(QString("QTreeView::item:!selected:hover { background: transparent; } QTreeView::item:active:selected { background: transparent; color: %1; } QTreeView::item:!active:selected { background: transparent; color: %2; }").arg(Settings::textColor(true, ColorSettings::Text).name()).arg(Settings::textColor(false, ColorSettings::Text).name()));
-        Settings::updatePalette(this);
+        setStyleSheet(QStringLiteral("QTreeView::item:!selected:hover { background: transparent; } QTreeView::item:selected { background: transparent; color: palette(text); }"));
     }
     else if (((format == Kanji && model()->groupType() == GroupTypes::Kanji) || (format == Words && model()->groupType() == GroupTypes::Words)) &&
         ((e->possibleActions() & Qt::MoveAction) == Qt::MoveAction || (e->possibleActions() & Qt::CopyAction) == Qt::CopyAction))
@@ -764,7 +762,6 @@ void GroupTreeView::dragLeaveEvent(QDragLeaveEvent *e)
 
     // Restoring style sheet to hover items again, that was disabled in dragEnterEvent.
     setStyleSheet("");
-    Settings::updatePalette(this);
 
     base::dragLeaveEvent(e);
 }
@@ -1008,16 +1005,12 @@ void GroupTreeView::dragMoveEvent(QDragMoveEvent *e)
             if (dragpos == DragPos::Inside)
             {
                 // Hovering over a category item which will be the destination of the drop action.
-                setStyleSheet(QString("QTreeView::item:active:selected { background: transparent; color: %1; } QTreeView::item:!active:selected { background: transparent; color: %2; }").arg(Settings::textColor(true, ColorSettings::Text).name()).arg(Settings::textColor(false, ColorSettings::Text).name()));
-                //setStyleSheet("QTreeView::item:selected { background: transparent; color: palette(text); }");
-                Settings::updatePalette(this);
+                setStyleSheet(QStringLiteral("QTreeView::item:selected { background: transparent; color: palette(text); }"));
                 viewport()->update(visualRect(dragdest));
             }
             else if (olddragpos == DragPos::Inside)
             {
-                setStyleSheet(QString("QTreeView::item:!selected:hover { background: transparent; } QTreeView::item:active:selected { background: transparent; color: %1; } QTreeView::item:!active:selected { background: transparent; color: %2; }").arg(Settings::textColor(true, ColorSettings::Text).name()).arg(Settings::textColor(false, ColorSettings::Text).name()));
-                //setStyleSheet("QTreeView::item:!selected:hover { background: transparent; } QTreeView::item:selected { background: transparent; color: palette(text); }");
-                Settings::updatePalette(this);
+                setStyleSheet(QStringLiteral("QTreeView::item:!selected:hover { background: transparent; } QTreeView::item:selected { background: transparent; color: palette(text); }"));
                 viewport()->update(visualRect(olddragdest));
             }
         }
@@ -1109,7 +1102,6 @@ void GroupTreeView::dropEvent(QDropEvent *e)
 
             // Restoring style sheet to hover items again, that was disabled in dragEnterEvent.
             setStyleSheet("");
-            Settings::updatePalette(this);
 
             int row = dragpos == DragPos::Inside ? -1 : dragpos == DragPos::Before ? dragdest->row() : dragdest->row() + 1;
 

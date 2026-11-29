@@ -33,8 +33,8 @@ KanaWritingPracticeForm::KanaWritingPracticeForm(QWidget *parent) : base(parent,
 
     gUI->scaleWidget(this);
 
-    stopico = QIcon(QPixmap::fromImage(loadColorSVG(":/playstopbtn.svg", ui->revealButton->iconSize(), qRgb(0, 0, 0), qApp->palette().color(QPalette::Text))));
-    playico = QIcon(QPixmap::fromImage(loadColorSVG(":/playbtn.svg", ui->revealButton->iconSize(), qRgb(0, 0, 0), qApp->palette().color(QPalette::Text))));
+    stopico = QIcon(QPixmap::fromImage(loadColorSVG(":/playstopbtn.svg", ui->revealButton->iconSize(), qRgb(0, 0, 0), ui->revealButton->palette().color(QPalette::ButtonText))));
+    playico = QIcon(QPixmap::fromImage(loadColorSVG(":/playbtn.svg", ui->revealButton->iconSize(), qRgb(0, 0, 0), ui->revealButton->palette().color(QPalette::ButtonText))));
 
     QSizePolicy sp = ui->titleLabel->sizePolicy();
     sp.setRetainSizeWhenHidden(true);
@@ -162,9 +162,9 @@ void KanaWritingPracticeForm::candidatesChanged(const std::vector<int> &l)
     ui->nextButton->setEnabled(!ui->drawArea->hasNext());
     ui->clearButton->setEnabled(!ui->drawArea->empty());
 
-    ui->text1Label->setStyleSheet(QString());
-    ui->text2Label->setStyleSheet(QString());
-    ui->text3Label->setStyleSheet(QString());
+    Settings::setUiTextColor(ui->text1Label);
+    Settings::setUiTextColor(ui->text2Label);
+    Settings::setUiTextColor(ui->text3Label);
 
     ui->titleLabel->setVisible(!entered.isEmpty());
 
@@ -194,9 +194,9 @@ void KanaWritingPracticeForm::candidateClicked(int index)
 
     entered.append(ch);
 
-    ui->text1Label->setStyleSheet(QString());
-    ui->text2Label->setStyleSheet(QString());
-    ui->text3Label->setStyleSheet(QString());
+    Settings::setUiTextColor(ui->text1Label);
+    Settings::setUiTextColor(ui->text2Label);
+    Settings::setUiTextColor(ui->text3Label);
 
     ui->text1Label->setText(entered.at(0));
     ui->titleLabel->setVisible(!entered.isEmpty());
@@ -272,13 +272,25 @@ void KanaWritingPracticeForm::on_revealButton_clicked()
 
 void KanaWritingPracticeForm::settingsChanged()
 {
-    stopico = QIcon(QPixmap::fromImage(loadColorSVG(":/playstopbtn.svg", ui->revealButton->iconSize(), qRgb(0, 0, 0), qApp->palette().color(QPalette::Text))));
-    playico = QIcon(QPixmap::fromImage(loadColorSVG(":/playbtn.svg", ui->revealButton->iconSize(), qRgb(0, 0, 0), qApp->palette().color(QPalette::Text))));
+    stopico = QIcon(QPixmap::fromImage(loadColorSVG(":/playstopbtn.svg", ui->revealButton->iconSize(), qRgb(0, 0, 0), ui->revealButton->palette().color(QPalette::ButtonText))));
+    playico = QIcon(QPixmap::fromImage(loadColorSVG(":/playbtn.svg", ui->revealButton->iconSize(), qRgb(0, 0, 0), ui->revealButton->palette().color(QPalette::ButtonText))));
 
     if (ui->stack->currentIndex() == 1)
         ui->revealButton->setIcon(stopico);
     else
         ui->revealButton->setIcon(playico);
+    updateKanaColor();
+}
+
+void KanaWritingPracticeForm::updateKanaColor()
+{
+    if (pos < 0 || pos >= tosigned(list.size()))
+        return;
+
+    const QColor background = Settings::uiColor(list[pos] < (int)KanaSounds::Count ? ColorSettings::HiraBg : ColorSettings::KataBg);
+    const QColor text = Settings::textColor(ColorSettings::Text);
+    const QColor foreground = Settings::readableColor(text, background, text);
+    ui->kanaLabel->setStyleSheet(QStringLiteral("background-color: %1; color: %2").arg(background.name(), foreground.name()));
 }
 
 bool KanaWritingPracticeForm::event(QEvent *e)
@@ -348,9 +360,9 @@ void KanaWritingPracticeForm::reset()
 
     startTimer();
 
-    ui->text1Label->setStyleSheet(QString());
-    ui->text2Label->setStyleSheet(QString());
-    ui->text3Label->setStyleSheet(QString());
+    Settings::setUiTextColor(ui->text1Label);
+    Settings::setUiTextColor(ui->text2Label);
+    Settings::setUiTextColor(ui->text3Label);
     ui->text1Label->setText(" ");
     ui->text2Label->setText(" ");
     ui->text3Label->setText(" ");
@@ -379,7 +391,7 @@ void KanaWritingPracticeForm::next()
     {
         stopTimer(false);
 
-        ui->resultLabel->setStyleSheet(QString());
+        Settings::setUiTextColor(ui->resultLabel);
         ui->status->setValue(1, "0");
         ui->status->setValue(2, QString::number(mistakes));
         //dueLabel->setText(0);
@@ -406,7 +418,7 @@ void KanaWritingPracticeForm::next()
     //ui->text3Label->setText(" ");
 
     ui->kanaLabel->setText(list[pos] < (int)KanaSounds::Count ? tr("Hiragana") : tr("Katakana"));
-    ui->kanaLabel->setStyleSheet(QString("background-color: %1; color: %2;").arg(list[pos] < (int)KanaSounds::Count ? Settings::uiColor(ColorSettings::HiraBg).name() : Settings::uiColor(ColorSettings::KataBg).name()).arg(Settings::textColor(ColorSettings::Text).name()));
+    updateKanaColor();
     ui->questionLabel->setText(list[pos] < (int)KanaSounds::Count ? kanaStrings[list[pos]] : kanaStrings[list[pos] - (int)KanaSounds::Count].toUpper());
 }
 
@@ -419,7 +431,7 @@ void KanaWritingPracticeForm::answered(bool correct)
         {
             // Too many mistakes made in the same syllable.
             ui->resultLabel->setText(tr("Mistake"));
-            ui->resultLabel->setStyleSheet(QString("color: %1").arg(Settings::uiColor(ColorSettings::StudyWrong).name()));
+            Settings::setUiTextColor(ui->resultLabel, ColorSettings::StudyWrong);
             hideLabelAnimation();
 
             ++mistakes;
@@ -444,36 +456,36 @@ void KanaWritingPracticeForm::answered(bool correct)
             else
                 ui->text3Label->setText(" ");
 
-            ui->text1Label->setStyleSheet(QString("color: %1").arg(Settings::uiColor(ColorSettings::StudyWrong).name()));
-            ui->text2Label->setStyleSheet(QString("color: %1").arg(Settings::uiColor(ColorSettings::StudyWrong).name()));
-            ui->text3Label->setStyleSheet(QString("color: %1").arg(Settings::uiColor(ColorSettings::StudyWrong).name()));
+            Settings::setUiTextColor(ui->text1Label, ColorSettings::StudyWrong);
+            Settings::setUiTextColor(ui->text2Label, ColorSettings::StudyWrong);
+            Settings::setUiTextColor(ui->text3Label, ColorSettings::StudyWrong);
         }
         else
         {
             // Just a mistake, start over entering the same text.
             ui->resultLabel->setText(tr("Try again"));
-            ui->resultLabel->setStyleSheet(QString("color: %1").arg(Settings::uiColor(ColorSettings::StudyWrong).name()));
+            Settings::setUiTextColor(ui->resultLabel, ColorSettings::StudyWrong);
             hideLabelAnimation();
 
             entered = QString();
 
-            ui->text1Label->setStyleSheet(QString("color: %1").arg(Settings::uiColor(ColorSettings::StudyWrong).name()));
-            ui->text2Label->setStyleSheet(QString("color: %1").arg(Settings::uiColor(ColorSettings::StudyWrong).name()));
-            ui->text3Label->setStyleSheet(QString("color: %1").arg(Settings::uiColor(ColorSettings::StudyWrong).name()));
+            Settings::setUiTextColor(ui->text1Label, ColorSettings::StudyWrong);
+            Settings::setUiTextColor(ui->text2Label, ColorSettings::StudyWrong);
+            Settings::setUiTextColor(ui->text3Label, ColorSettings::StudyWrong);
         }
         return;
     }
 
     ui->resultLabel->setText(tr("Correct"));
-    ui->resultLabel->setStyleSheet(QString("color: %1").arg(Settings::uiColor(ColorSettings::StudyCorrect).name()));
+    Settings::setUiTextColor(ui->resultLabel, ColorSettings::StudyCorrect);
 
     hideLabelAnimation();
 
     next();
 
-    ui->text1Label->setStyleSheet(QString("color: %1").arg(Settings::uiColor(ColorSettings::StudyCorrect).name()));
-    ui->text2Label->setStyleSheet(QString("color: %1").arg(Settings::uiColor(ColorSettings::StudyCorrect).name()));
-    ui->text3Label->setStyleSheet(QString("color: %1").arg(Settings::uiColor(ColorSettings::StudyCorrect).name()));
+    Settings::setUiTextColor(ui->text1Label, ColorSettings::StudyCorrect);
+    Settings::setUiTextColor(ui->text2Label, ColorSettings::StudyCorrect);
+    Settings::setUiTextColor(ui->text3Label, ColorSettings::StudyCorrect);
 }
 
 void KanaWritingPracticeForm::stopTimer(bool hide)

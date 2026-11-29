@@ -486,12 +486,7 @@ private:
     // Whether dragpos refers to the position in front of an item for insertion, or on the
     // item itself.
     bool dragon;
-    // Saved background color of highlighted rows. The original is changed while drag dropping
-    // and hovering over the list.
-    QColor dragbgcol;
-    // Saved text color of highlighted rows. The original is changed while drag dropping
-    // and hovering over the list.
-    QColor dragtextcol;
+    bool dragColorScheme = false;
 
     // Saved parameters while drag dropping, to be able to handle auto scrolling that updates
     // the drag and drop indicator position.
