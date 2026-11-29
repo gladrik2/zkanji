@@ -7,6 +7,7 @@
 #ifndef CHECKED_CAST_H
 #define CHECKED_CAST_H
 
+#include <cstdint>
 #include <type_traits>
 #include <limits>
 

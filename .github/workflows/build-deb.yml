@@ -1,0 +1,99 @@
+name: Build .deb package
+
+on:
+  push:
+  workflow_dispatch:
+  workflow_call:
+    inputs:
+      release-tag:
+        required: true
+        type: string
+    outputs:
+      artifact-id:
+        value: ${{ jobs.build-deb.outputs.artifact-id }}
+      tag-sha:
+        value: ${{ jobs.build-deb.outputs.tag-sha }}
+
+permissions:
+  contents: read
+
+jobs:
+  build-deb:
+    runs-on: ubuntu-24.04
+    outputs:
+      artifact-id: ${{ steps.upload.outputs.artifact-id }}
+      tag-sha: ${{ steps.tag.outputs.sha }}
+
+    steps:
+      - name: Resolve release tag and package version
+        id: release
+        if: inputs.release-tag != ''
+        shell: bash
+        env:
+          RELEASE_TAG: ${{ inputs.release-tag }}
+        run: |
+          tag_pattern='^v([0-9]+\.[0-9]+\.[0-9]+)(-([0-9A-Za-z]+(\.[0-9A-Za-z]+)*))?$'
+          if [[ ! "$RELEASE_TAG" =~ $tag_pattern ]]; then
+            echo 'Use a tag such as v0.1.0 or v0.1.0-beta.1.' >&2
+            exit 1
+          fi
+          version="${BASH_REMATCH[1]}"
+          prerelease="${BASH_REMATCH[3]}"
+          if [[ -n "$prerelease" ]]; then
+            version+="~$prerelease"
+          fi
+          printf 'ref=refs/tags/%s\nversion=%s\n' "$RELEASE_TAG" "$version" >> "$GITHUB_OUTPUT"
+
+      - uses: actions/checkout@v6
+        with:
+          ref: ${{ steps.release.outputs.ref }}
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Verify release tag checkout
+        id: tag
+        if: steps.release.outputs.ref != ''
+        shell: bash
+        env:
+          RELEASE_REF: ${{ steps.release.outputs.ref }}
+        run: |
+          tag_sha=$(git rev-parse --verify "$RELEASE_REF")
+          test "$(git rev-parse --verify "$tag_sha^{commit}")" = "$(git rev-parse HEAD)"
+          printf 'sha=%s\n' "$tag_sha" >> "$GITHUB_OUTPUT"
+
+      - name: Install build dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends \
+            build-essential ca-certificates curl dpkg-dev git pkg-config unzip \
+            libqt5svg5-dev libqt5x11extras5-dev libx11-dev libxcb1-dev \
+            qtbase5-dev qttools5-dev-tools
+
+      - name: Build and package zkanji
+        id: package
+        shell: bash
+        env:
+          PACKAGE_VERSION: ${{ steps.release.outputs.version }}
+        run: |
+          bash packaging/debian/build.sh dist "$PACKAGE_VERSION"
+          packages=(dist/*.deb)
+          test "${#packages[@]}" -eq 1
+          test -f "${packages[0]}"
+          if [[ -n "$PACKAGE_VERSION" ]]; then
+            actual_version=$(dpkg-deb -f "${packages[0]}" Version)
+            if [[ "$actual_version" != "$PACKAGE_VERSION" ]]; then
+              echo "Expected package version $PACKAGE_VERSION, built $actual_version." >&2
+              exit 1
+            fi
+          fi
+          printf 'filename=%s\n' "${packages[0]##*/}" >> "$GITHUB_OUTPUT"
+
+      - name: Upload Debian package
+        id: upload
+        uses: actions/upload-artifact@v7
+        with:
+          name: ${{ steps.package.outputs.filename }}
+          path: dist/${{ steps.package.outputs.filename }}
+          if-no-files-found: error
+          archive: false
+          overwrite: true
