@@ -4,7 +4,7 @@ on:
   workflow_dispatch:
     inputs:
       tag:
-        description: Existing release tag (for example, v0.1.0 or v0.1.0-beta.1)
+        description: Release tag to create or reuse (for example, v0.1.0-beta.1)
         required: true
         type: string
 
@@ -16,10 +16,48 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
+  prepare-tag:
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    outputs:
+      sha: ${{ steps.tag.outputs.sha }}
+
+    steps:
+      - name: Get or create release tag
+        id: tag
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          RELEASE_TAG: ${{ inputs.tag }}
+          DISPATCH_SHA: ${{ github.sha }}
+        run: |
+          tag_pattern='^v[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z]+(\.[0-9A-Za-z]+)*)?$'
+          if [[ ! "$RELEASE_TAG" =~ $tag_pattern ]]; then
+            echo 'Use a tag such as v0.1.0 or v0.1.0-beta.1.' >&2
+            exit 1
+          fi
+
+          ref="refs/tags/$RELEASE_TAG"
+          tag_sha=$(gh api "repos/$GH_REPO/git/matching-refs/tags/$RELEASE_TAG" |
+            jq -r --arg ref "$ref" '.[] | select(.ref == $ref) | .object.sha')
+          if [[ -z "$tag_sha" ]]; then
+            if ! tag_sha=$(gh api --method POST "repos/$GH_REPO/git/refs" \
+              -f ref="$ref" -f sha="$DISPATCH_SHA" --jq .object.sha); then
+              # A tag created concurrently takes precedence over the dispatch commit.
+              tag_sha=$(gh api "repos/$GH_REPO/git/ref/tags/$RELEASE_TAG" --jq .object.sha)
+            fi
+          fi
+          test -n "$tag_sha"
+          printf 'sha=%s\n' "$tag_sha" >> "$GITHUB_OUTPUT"
+
   build:
+    needs: prepare-tag
     uses: ./.github/workflows/build-deb.yml
     with:
       release-tag: ${{ inputs.tag }}
+      expected-tag-sha: ${{ needs.prepare-tag.outputs.sha }}
 
   draft:
     needs: build
