@@ -8,6 +8,8 @@ on:
       release-tag:
         required: true
         type: string
+      expected-tag-sha:
+        type: string
     outputs:
       artifact-id:
         value: ${{ jobs.build-deb.outputs.artifact-id }}
@@ -56,8 +58,13 @@ jobs:
         shell: bash
         env:
           RELEASE_REF: ${{ steps.release.outputs.ref }}
+          EXPECTED_TAG_SHA: ${{ inputs.expected-tag-sha }}
         run: |
           tag_sha=$(git rev-parse --verify "$RELEASE_REF")
+          if [[ -n "$EXPECTED_TAG_SHA" && "$tag_sha" != "$EXPECTED_TAG_SHA" ]]; then
+            echo "Tag $RELEASE_REF changed before checkout. Run the workflow again for the new tag target." >&2
+            exit 1
+          fi
           test "$(git rev-parse --verify "$tag_sha^{commit}")" = "$(git rev-parse HEAD)"
           printf 'sha=%s\n' "$tag_sha" >> "$GITHUB_OUTPUT"
 
