@@ -7,12 +7,10 @@
 #ifndef RANGES_H
 #define RANGES_H
 
+#include <algorithm>
 #include <functional>
-#include "smartvector.h"
-
-#ifdef _DEBUG
 #include "checked_cast.h"
-#endif
+#include "smartvector.h"
 
 class ZAbstractTableModel;
 class QPersistentModelIndex;

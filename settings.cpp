@@ -14,6 +14,8 @@
 #include <QStringBuilder>
 
 #include <QScreen>
+#include <array>
+#include <cmath>
 
 #include "settings.h"
 #include "fontsettings.h"
@@ -127,6 +129,126 @@ namespace Settings
     const QColor stat2ddef = QColor(120, 212, 40);
     const QColor stat3ddef = QColor(232, 160, 0);
 
+    namespace
+    {
+        using ColorMember = QColor ColorSettings::*;
+
+        const char *const colorSchemeNames[] = { "system", "light", "dark", "custom" };
+
+        struct SystemColor
+        {
+            QPalette::ColorRole role;
+            const char *activeKey;
+            const char *inactiveKey;
+            ColorMember active;
+            ColorMember inactive;
+        };
+
+        // Keep these in the order of ColorSettings::SystemColorTypes.
+        const SystemColor systemColors[] = {
+            { QPalette::Base,            "colors/bg",       "colors/bgi",       &ColorSettings::bg,      &ColorSettings::bgi },
+            { QPalette::Text,            "colors/text",     "colors/texti",     &ColorSettings::text,    &ColorSettings::texti },
+            { QPalette::Highlight,       "colors/selbg",    "colors/selbgi",    &ColorSettings::selbg,   &ColorSettings::selbgi },
+            { QPalette::HighlightedText, "colors/seltext",  "colors/seltexti",  &ColorSettings::seltext, &ColorSettings::seltexti },
+            { QPalette::Base,            "colors/scrollbg", "colors/scrollbgi", &ColorSettings::scrollbg, &ColorSettings::scrollbgi },
+            { QPalette::Text,            "colors/scrollh",  "colors/scrollhi",  &ColorSettings::scrollh,  &ColorSettings::scrollhi }
+        };
+        static_assert(sizeof(systemColors) / sizeof(*systemColors) == ColorSettings::SystemColorCount, "Missing system color");
+
+        struct UiColor
+        {
+            const char *key;
+            ColorMember member;
+            const QColor *light;
+            const QColor *dark;
+        };
+
+        // Keep these in the order of ColorSettings::UIColorTypes.
+        const UiColor uiColors[] = {
+            { "colors/grid",                &ColorSettings::grid,               nullptr, nullptr },
+            { "colors/studycorrect",        &ColorSettings::studycorrect,       &studycorrectldef, &studycorrectddef },
+            { "colors/studywrong",          &ColorSettings::studywrong,         &studywrongldef, &studywrongddef },
+            { "colors/studynew",            &ColorSettings::studynew,           &studynewldef, &studynewddef },
+            { "colors/inf",                 &ColorSettings::inf,                &infldef, &infddef },
+            { "colors/attrib",              &ColorSettings::attrib,             &attribldef, &attribddef },
+            { "colors/types",               &ColorSettings::types,              &typesldef, &typesddef },
+            { "colors/notes",               &ColorSettings::notes,              &notesldef, &notesddef },
+            { "colors/fields",              &ColorSettings::fields,             &fieldsldef, &fieldsddef },
+            { "colors/dialect",             &ColorSettings::dialect,            &dialectldef, &dialectddef },
+            { "colors/kanaonly",            &ColorSettings::kanaonly,           &kanaonlyldef, &kanaonlyddef },
+            { "colors/sentenceword",        &ColorSettings::sentenceword,       &sentencewordldef, &sentencewordddef },
+            { "colors/kanjitestpos",        &ColorSettings::kanjitestpos,       &kanjitestposldef, &kanjitestposddef },
+            { "colors/oku",                 &ColorSettings::okucolor,           &okucolorldef, &okucolorddef },
+            { "colors/n5",                  &ColorSettings::n5,                 &n5ldef, &n5ddef },
+            { "colors/n4",                  &ColorSettings::n4,                 &n4ldef, &n4ddef },
+            { "colors/n3",                  &ColorSettings::n3,                 &n3ldef, &n3ddef },
+            { "colors/n2",                  &ColorSettings::n2,                 &n2ldef, &n2ddef },
+            { "colors/n1",                  &ColorSettings::n1,                 &n1ldef, &n1ddef },
+            { "colors/kanjinowords",        &ColorSettings::kanjinowords,       &nowordsldef, &nowordsddef },
+            { "colors/kanjiunsorted",       &ColorSettings::kanjiunsorted,      &unsortedldef, &unsortedddef },
+            { "colors/kanjinotranslation",  &ColorSettings::kanjinotranslation, &notranslationldef, &notranslationddef },
+            { "colors/katabg",              &ColorSettings::katabg,             &katabgldef, &katabgddef },
+            { "colors/hirabg",              &ColorSettings::hirabg,             &hirabgldef, &hirabgddef },
+            { "colors/similartext",         &ColorSettings::similartext,        &similartextldef, &similartextddef },
+            { "colors/strokedot",           &ColorSettings::strokedot,          &strokedotldef, &strokedotddef },
+            { "colors/kanjiexamplebg",      &ColorSettings::kanjiexbg,          &kanjiexbgldef, &kanjiexbgddef },
+            { "colors/stat1",               &ColorSettings::stat1,              &stat1ldef, &stat1ddef },
+            { "colors/stat2",               &ColorSettings::stat2,              &stat2ldef, &stat2ddef },
+            { "colors/stat3",               &ColorSettings::stat3,              &stat3ldef, &stat3ddef }
+        };
+        static_assert(sizeof(uiColors) / sizeof(*uiColors) == ColorSettings::UIColorCount, "Missing UI color");
+
+        double luminance(QColor color)
+        {
+            static const auto linear = [] {
+                std::array<double, 256> result;
+                for (size_t index = 0; index != result.size(); ++index)
+                {
+                    double channel = index / 255.0;
+                    result[index] = channel <= 0.04045 ? channel / 12.92 : std::pow((channel + 0.055) / 1.055, 2.4);
+                }
+                return result;
+            }();
+            return 0.2126 * linear[color.red()] + 0.7152 * linear[color.green()] + 0.0722 * linear[color.blue()];
+        }
+
+        double contrastRatio(QColor foreground, double background)
+        {
+            double lum = luminance(foreground);
+            return (std::max(lum, background) + 0.05) / (std::min(lum, background) + 0.05);
+        }
+
+        QVariantList paletteBrushes(const QPalette &palette)
+        {
+            // QSettings serializes a QVariant QPalette with a Qt 4 stream that
+            // omits newer roles such as tooltip and placeholder colors.
+            QVariantList brushes;
+            for (int role = 0; role != QPalette::NColorRoles; ++role)
+                for (int group = 0; group != QPalette::NColorGroups; ++group)
+                    brushes.push_back(palette.brush(static_cast<QPalette::ColorGroup>(group), static_cast<QPalette::ColorRole>(role)));
+            return brushes;
+        }
+
+        bool restorePalette(const QVariantList &brushes, QPalette &palette)
+        {
+            if (brushes.size() < (QPalette::ToolTipText + 1) * QPalette::NColorGroups ||
+                brushes.size() % QPalette::NColorGroups != 0)
+                return false;
+
+            QPalette restored;
+            const int count = std::min(brushes.size(), QPalette::NColorRoles * QPalette::NColorGroups);
+            for (int index = 0; index != count; ++index)
+            {
+                if (brushes[index].userType() != QMetaType::QBrush)
+                    return false;
+                restored.setBrush(static_cast<QPalette::ColorGroup>(index % QPalette::NColorGroups),
+                    static_cast<QPalette::ColorRole>(index / QPalette::NColorGroups), brushes[index].value<QBrush>());
+            }
+            palette = restored;
+            return true;
+        }
+    }
+
     QString language;
 
     FontSettings fonts;
@@ -235,53 +357,21 @@ namespace Settings
 
         // Color settings
 
+        ini.setValue("colors/scheme", QLatin1String(colorSchemeNames[static_cast<int>(colors.scheme)]));
+        if (colors.hasCustomBase)
+            ini.setValue("colors/customPalette", paletteBrushes(colors.customBase));
+        else
+            ini.remove("colors/customPalette");
+
         ini.setValue("colors/useinactive", colors.useinactive);
-        ini.setValue("colors/bg", colors.bg);
-        ini.setValue("colors/text", colors.text);
-        ini.setValue("colors/selbg", colors.selbg);
-        ini.setValue("colors/seltext", colors.seltext);
-        ini.setValue("colors/bgi", colors.bgi);
-        ini.setValue("colors/texti", colors.texti);
-        ini.setValue("colors/selbgi", colors.selbgi);
-        ini.setValue("colors/seltexti", colors.seltexti);
-        ini.setValue("colors/scrollbg", colors.scrollbg);
-        ini.setValue("colors/scrollh", colors.scrollh);
-        ini.setValue("colors/scrollbgi", colors.scrollbgi);
-        ini.setValue("colors/scrollhi", colors.scrollhi);
-        ini.setValue("colors/grid", colors.grid);
-        ini.setValue("colors/studycorrect", colors.studycorrect);
-        ini.setValue("colors/studywrong", colors.studywrong);
-        ini.setValue("colors/studynew", colors.studynew);
-        ini.setValue("colors/inf", colors.inf);
-        ini.setValue("colors/attrib", colors.attrib);
-        ini.setValue("colors/types", colors.types);
-        ini.setValue("colors/notes", colors.notes);
-        ini.setValue("colors/fields", colors.fields);
-        ini.setValue("colors/dialect", colors.dialect);
-        ini.setValue("colors/kanaonly", colors.kanaonly);
-        ini.setValue("colors/sentenceword", colors.sentenceword);
-        ini.setValue("colors/kanjiexamplebg", colors.kanjiexbg);
-        ini.setValue("colors/kanjitestpos", colors.kanjitestpos);
-        ini.setValue("colors/n5", colors.n5);
-        ini.setValue("colors/n4", colors.n4);
-        ini.setValue("colors/n3", colors.n3);
-        ini.setValue("colors/n2", colors.n2);
-        ini.setValue("colors/n1", colors.n1);
-        ini.setValue("colors/kanjinowords", colors.kanjinowords);
-        ini.setValue("colors/kanjiunsorted", colors.kanjiunsorted);
-        ini.setValue("colors/kanjinotranslation", colors.kanjinotranslation);
         ini.setValue("colors/coloroku", colors.coloroku);
-        ini.setValue("colors/oku", colors.okucolor);
-        ini.setValue("colors/katabg", colors.katabg);
-        ini.setValue("colors/hirabg", colors.hirabg);
-        ini.setValue("colors/similartext", colors.similartext);
-        //ini.setValue("colors/similarbg", colors.similarbg);
-        //ini.setValue("colors/partsbg", colors.partsbg);
-        //ini.setValue("colors/partofbg", colors.partofbg);
-        ini.setValue("colors/strokedot", colors.strokedot);
-        ini.setValue("colors/stat1", colors.stat1);
-        ini.setValue("colors/stat2", colors.stat2);
-        ini.setValue("colors/stat3", colors.stat3);
+        for (const SystemColor &entry : systemColors)
+        {
+            ini.setValue(QLatin1String(entry.activeKey), colors.*entry.active);
+            ini.setValue(QLatin1String(entry.inactiveKey), colors.*entry.inactive);
+        }
+        for (const UiColor &entry : uiColors)
+            ini.setValue(QLatin1String(entry.key), colors.*entry.member);
 
         // Dictionary
 
@@ -916,57 +1006,36 @@ namespace Settings
 
         // Color settings
 
-        colors.useinactive = ini.value("colors/useinactive", true).value<bool>();
-        colors.bg = ini.value("colors/bg").value<QColor>();
-        colors.text = ini.value("colors/text").value<QColor>();
-        colors.selbg = ini.value("colors/selbg").value<QColor>();
-        colors.seltext = ini.value("colors/seltext").value<QColor>();
-        colors.bgi = ini.value("colors/bgi").value<QColor>();
-        colors.texti = ini.value("colors/texti").value<QColor>();
-        colors.selbgi = ini.value("colors/selbgi").value<QColor>();
-        colors.seltexti = ini.value("colors/seltexti").value<QColor>();
+        const ColorSettings defaults;
+        colors.useinactive = ini.value("colors/useinactive", defaults.useinactive).toBool();
+        colors.coloroku = ini.value("colors/coloroku", defaults.coloroku).toBool();
 
-        colors.scrollbg = ini.value("colors/scrollbg").value<QColor>();
-        colors.scrollh = ini.value("colors/scrollh").value<QColor>();
-        colors.scrollbgi = ini.value("colors/scrollbgi").value<QColor>();
-        colors.scrollhi = ini.value("colors/scrollhi").value<QColor>();
+        colors.hasCustomBase = restorePalette(ini.value("colors/customPalette").toList(), colors.customBase);
 
-        colors.grid = ini.value("colors/grid").value<QColor>();
-        colors.studycorrect = ini.value("colors/studycorrect").value<QColor>();
-        colors.studywrong = ini.value("colors/studywrong").value<QColor>();
-        colors.studynew = ini.value("colors/studynew").value<QColor>();
-        colors.inf = ini.value("colors/inf").value<QColor>();
-        colors.attrib = ini.value("colors/attrib").value<QColor>();
-        colors.types = ini.value("colors/types").value<QColor>();
-        colors.notes = ini.value("colors/notes").value<QColor>();
-        colors.fields = ini.value("colors/fields").value<QColor>();
-        colors.dialect = ini.value("colors/dialect").value<QColor>();
-        colors.kanaonly = ini.value("colors/kanaonly").value<QColor>();
-        colors.sentenceword = ini.value("colors/sentenceword").value<QColor>();
-        colors.kanjiexbg = ini.value("colors/kanjiexamplebg").value<QColor>();
-        colors.kanjitestpos = ini.value("colors/kanjitestpos").value<QColor>();
+        // Older versions saved every color key, including unset QColor values.
+        bool hasOverrides = colors.useinactive != defaults.useinactive || colors.coloroku != defaults.coloroku || colors.hasCustomBase;
+        for (const SystemColor &entry : systemColors)
+        {
+            colors.*entry.active = ini.value(QLatin1String(entry.activeKey)).value<QColor>();
+            colors.*entry.inactive = ini.value(QLatin1String(entry.inactiveKey)).value<QColor>();
+            hasOverrides |= (colors.*entry.active).isValid() || (colors.*entry.inactive).isValid();
+        }
+        for (const UiColor &entry : uiColors)
+        {
+            colors.*entry.member = ini.value(QLatin1String(entry.key)).value<QColor>();
+            hasOverrides |= (colors.*entry.member).isValid();
+        }
 
-        colors.n5 = ini.value("colors/n5").value<QColor>();
-        colors.n4 = ini.value("colors/n4").value<QColor>();
-        colors.n3 = ini.value("colors/n3").value<QColor>();
-        colors.n2 = ini.value("colors/n2").value<QColor>();
-        colors.n1 = ini.value("colors/n1").value<QColor>();
-        colors.kanjinowords = ini.value("colors/kanjinowords").value<QColor>();
-        colors.kanjiunsorted = ini.value("colors/kanjiunsorted").value<QColor>();
-        colors.kanjinotranslation = ini.value("colors/kanjinotranslation").value<QColor>();
-        colors.coloroku = ini.value("colors/coloroku", true).toBool();
-        colors.okucolor = ini.value("colors/oku").value<QColor>();
-
-        colors.katabg = ini.value("colors/katabg").value<QColor>();
-        colors.hirabg = ini.value("colors/hirabg").value<QColor>();
-        colors.similartext = ini.value("colors/similartext").value<QColor>();
-        //colors.similarbg = ini.value("colors/similarbg").value<QColor>();
-        //colors.partsbg = ini.value("colors/partsbg").value<QColor>();
-        //colors.partofbg = ini.value("colors/partofbg").value<QColor>();
-        colors.strokedot = ini.value("colors/strokedot").value<QColor>();
-        colors.stat1 = ini.value("colors/stat1").value<QColor>();
-        colors.stat2 = ini.value("colors/stat2").value<QColor>();
-        colors.stat3 = ini.value("colors/stat3").value<QColor>();
+        colors.scheme = hasOverrides ? ColorSettings::Scheme::Custom : ColorSettings::Scheme::System;
+        const QString scheme = ini.value("colors/scheme").toString();
+        for (unsigned int index = 0; index != sizeof(colorSchemeNames) / sizeof(*colorSchemeNames); ++index)
+        {
+            if (scheme == QLatin1String(colorSchemeNames[index]))
+            {
+                colors.scheme = static_cast<ColorSettings::Scheme>(index);
+                break;
+            }
+        }
 
         // Dictionary
 
@@ -1456,44 +1525,194 @@ namespace Settings
         return QFont{ !Settings::print.dictfonts ? Settings::fonts.printinfo : Settings::fonts.info, 120, Settings::print.dictfonts ? false : Settings::fonts.printinfostyle == FontStyle::Bold || Settings::fonts.printinfostyle == FontStyle::BoldItalic ? QFont::Bold : -1, Settings::print.dictfonts ? true : Settings::fonts.printinfostyle == FontStyle::Italic || Settings::fonts.printinfostyle == FontStyle::BoldItalic };
     }
 
+    QColor ColorSettings::*systemColorMember(ColorSettings::SystemColorTypes type, bool active)
+    {
+        return active ? systemColors[type].active : systemColors[type].inactive;
+    }
+
+    QColor ColorSettings::*uiColorMember(ColorSettings::UIColorTypes type)
+    {
+        return uiColors[type].member;
+    }
+
+    bool isLightPalette(const QPalette &palette)
+    {
+        for (auto role : { QPalette::Base, QPalette::Window })
+        {
+            const double background = luminance(palette.color(QPalette::Active, role));
+            const double foreground = luminance(palette.color(QPalette::Active,
+                role == QPalette::Base ? QPalette::Text : QPalette::WindowText));
+            if (std::abs(background - foreground) >= 0.1)
+                return background > foreground;
+        }
+        return luminance(palette.color(QPalette::Active, QPalette::Base)) >= 0.179;
+    }
+
+    QColor readableColor(QColor foreground, QColor background, QColor preferred, double contrast)
+    {
+        const double backgroundLum = luminance(background);
+        if (contrastRatio(foreground, backgroundLum) >= contrast)
+            return foreground;
+        if (contrastRatio(preferred, backgroundLum) < contrast)
+            preferred = backgroundLum >= 0.179 ? Qt::black : Qt::white;
+
+        // Change the hue as little as possible while reaching the required contrast.
+        double low = 0.0;
+        double high = 1.0;
+        for (int index = 0; index != 6; ++index)
+        {
+            const double amount = (low + high) / 2.0;
+            if (contrastRatio(mixColors(preferred, foreground, amount), backgroundLum) < contrast)
+                low = amount;
+            else
+                high = amount;
+        }
+        return mixColors(preferred, foreground, high);
+    }
+
+    QPalette builtInPalette(bool light)
+    {
+        QPalette palette;
+        for (auto group : { QPalette::Active, QPalette::Inactive, QPalette::Disabled })
+        {
+            const bool disabled = group == QPalette::Disabled;
+            const auto set = [&](QPalette::ColorRole role, QRgb lightColor, QRgb darkColor) {
+                palette.setColor(group, role, QColor(light ? lightColor : darkColor));
+            };
+
+            set(QPalette::Window, 0xf0f2f5, 0x24272e);
+            set(QPalette::WindowText, disabled ? 0x626a75 : 0x202530, disabled ? 0x9da4b2 : 0xe9ecf2);
+            set(QPalette::Base, disabled ? 0xf0f2f5 : 0xffffff, disabled ? 0x24272e : 0x1b1e24);
+            set(QPalette::AlternateBase, 0xf3f6fa, 0x272b33);
+            set(QPalette::Text, disabled ? 0x626a75 : 0x202530, disabled ? 0x9da4b2 : 0xe9ecf2);
+            set(QPalette::Button, 0xe8ecf1, 0x343a45);
+            set(QPalette::ButtonText, disabled ? 0x626a75 : 0x202530, disabled ? 0x9da4b2 : 0xe9ecf2);
+            set(QPalette::BrightText, 0xffffff, 0xffffff);
+            set(QPalette::Light, 0xffffff, 0x505967);
+            set(QPalette::Midlight, 0xf4f6f9, 0x404855);
+            set(QPalette::Mid, 0xb5becb, 0x303540);
+            set(QPalette::Dark, 0x8591a1, 0x14171d);
+            set(QPalette::Shadow, 0x485160, 0x101217);
+            set(QPalette::Link, 0x1457a5, 0x90c2ff);
+            set(QPalette::LinkVisited, 0x713e90, 0xd5b0ff);
+            set(QPalette::ToolTipBase, 0xfff9e5, 0x383b45);
+            set(QPalette::ToolTipText, 0x242632, 0xf1f3f8);
+            set(QPalette::Highlight, group == QPalette::Active ? 0x225e9c : 0xd1dfee,
+                group == QPalette::Active ? 0x355e91 : 0x384557);
+            set(QPalette::HighlightedText, group == QPalette::Active ? 0xffffff : 0x202530, 0xf5f8ff);
+#if QT_VERSION >= QT_VERSION_CHECK(5, 12, 0)
+            set(QPalette::PlaceholderText, 0x626a75, 0x9da4b2);
+#endif
+        }
+        return palette;
+    }
+
+    QPalette customPalette(const QPalette &system, const ColorSettings &custom)
+    {
+        const QPalette &source = custom.hasCustomBase ? custom.customBase : system;
+        QPalette palette = source;
+        if (custom.hasCustomBase)
+        {
+            // The snapshot includes every role, even if the desktop originally left that role unset.
+            palette.resolve((1u << QPalette::NColorRoles) - 1);
+        }
+
+        for (auto group : { QPalette::Active, QPalette::Inactive })
+        {
+            const bool active = group == QPalette::Active;
+            for (auto type : { ColorSettings::Bg, ColorSettings::SelBg })
+            {
+                const SystemColor &bg = systemColors[type];
+                const SystemColor &fg = systemColors[type == ColorSettings::Bg ? ColorSettings::Text : ColorSettings::SelText];
+                if (!active && !custom.useinactive)
+                {
+                    palette.setBrush(group, bg.role, palette.brush(QPalette::Active, bg.role));
+                    palette.setBrush(group, fg.role, palette.brush(QPalette::Active, fg.role));
+                    continue;
+                }
+
+                const QColor customBg = custom.*(active ? bg.active : bg.inactive);
+                const QColor customFg = custom.*(active ? fg.active : fg.inactive);
+                if (customBg.isValid())
+                    palette.setColor(group, bg.role, customBg);
+                if (customFg.isValid())
+                    palette.setColor(group, fg.role, customFg);
+                if (customBg.isValid() && !customFg.isValid() && customBg != source.color(group, bg.role))
+                    palette.setColor(group, fg.role, readableColor(palette.color(group, fg.role), customBg, palette.color(group, fg.role)));
+                if (customFg.isValid() && !customBg.isValid() && customFg != source.color(group, fg.role))
+                    palette.setColor(group, bg.role, readableColor(palette.color(group, bg.role), customFg, palette.color(group, bg.role)));
+            }
+        }
+
+        const QColor activeBase = palette.color(QPalette::Active, QPalette::Base);
+        const QColor activeText = palette.color(QPalette::Active, QPalette::Text);
+        if (activeBase != source.color(QPalette::Active, QPalette::Base) || activeText != source.color(QPalette::Active, QPalette::Text))
+        {
+            const QColor disabledBase = mixColors(activeBase, palette.color(QPalette::Disabled, QPalette::Window), 0.9);
+            const QColor disabledText = mixColors(activeText, disabledBase, 0.6);
+            palette.setColor(QPalette::Disabled, QPalette::Base, disabledBase);
+            palette.setColor(QPalette::Disabled, QPalette::Text, readableColor(disabledText, disabledBase, activeText, 3.0));
+#if QT_VERSION >= QT_VERSION_CHECK(5, 12, 0)
+            palette.setColor(QPalette::Active, QPalette::PlaceholderText, readableColor(disabledText, activeBase, activeText, 3.0));
+            palette.setColor(QPalette::Inactive, QPalette::PlaceholderText, readableColor(disabledText,
+                palette.color(QPalette::Inactive, QPalette::Base), palette.color(QPalette::Inactive, QPalette::Text), 3.0));
+#endif
+        }
+        for (auto group : { QPalette::Active, QPalette::Inactive })
+        {
+            const QColor base = palette.color(group, QPalette::Base);
+            const QColor text = palette.color(group, QPalette::Text);
+            if (base != source.color(group, QPalette::Base))
+                palette.setColor(group, QPalette::AlternateBase, mixColors(base, text, 0.95));
+        }
+        return palette;
+    }
+
+    QColor defaultTextColor(const QPalette &pal, QPalette::ColorGroup group, ColorSettings::SystemColorTypes type)
+    {
+        return pal.color(group, systemColors[type].role);
+    }
+
+    namespace
+    {
+        QColor resolvedTextColor(const QPalette &pal, QPalette::ColorGroup group, ColorSettings::SystemColorTypes type)
+        {
+            // The other four roles are already installed in the application palette in Custom mode.
+            if (colors.scheme == ColorSettings::Scheme::Custom && group != QPalette::Disabled &&
+                (type == ColorSettings::ScrollBg || type == ColorSettings::ScrollHandle))
+            {
+                const bool active = !colors.useinactive || group == QPalette::Active;
+                const QColor &color = colors.*systemColorMember(type, active);
+                if (color.isValid())
+                    return color;
+                if (active)
+                    group = QPalette::Active;
+            }
+            return defaultTextColor(pal, group, type);
+        }
+
+        QColor semanticDefault(ColorSettings::UIColorTypes type, const QPalette &palette, bool light)
+        {
+            if (type == ColorSettings::Grid)
+            {
+                QStyleOptionViewItem opt;
+                opt.state = QStyle::State_Enabled | QStyle::State_Active | QStyle::State_HasFocus;
+                opt.palette = palette;
+                opt.fontMetrics = qApp->fontMetrics();
+                opt.showDecorationSelected = true;
+                int hint = qApp->style()->styleHint(QStyle::SH_Table_GridLineColor, &opt);
+                const QColor base = palette.color(QPalette::Base);
+                const QColor text = palette.color(QPalette::Text);
+                const QColor grid = QColor::fromRgb(static_cast<QRgb>(hint));
+                return hint != -1 && contrastRatio(grid, luminance(base)) >= 1.35 ? grid : mixColors(base, text, 0.8);
+            }
+            return *(light ? uiColors[type].light : uiColors[type].dark);
+        }
+    }
+
     QColor textColor(const QPalette &pal, bool active, ColorSettings::SystemColorTypes type)
     {
-        if (!colors.useinactive)
-            active = true;
-
-        switch (type)
-        {
-        case ColorSettings::Bg:
-            if ((active && colors.bg.isValid()) || (!active && colors.bgi.isValid()))
-                return active ? colors.bg : colors.bgi;
-            return pal.color(active ? QPalette::Active : QPalette::Inactive, QPalette::Base);
-        case ColorSettings::Text:
-            if ((active && colors.text.isValid()) || (!active && colors.texti.isValid()))
-                return active ? colors.text : colors.texti;
-            return pal.color(active ? QPalette::Active : QPalette::Inactive, QPalette::Text);
-        case ColorSettings::SelBg:
-            if ((active && colors.selbg.isValid()) || (!active && colors.selbgi.isValid()))
-                return active ? colors.selbg : colors.selbgi;
-            return pal.color(active ? QPalette::Active : QPalette::Inactive, QPalette::Highlight);
-        case ColorSettings::SelText:
-            if ((active && colors.seltext.isValid()) || (!active && colors.seltexti.isValid()))
-                return active ? colors.seltext : colors.seltexti;
-            return pal.color(active ? QPalette::Active : QPalette::Inactive, QPalette::HighlightedText);
-
-        // TODO: instead of using default background and text colors for the scrollbars, check
-        // the system defaults. This is currently not available in Qt.
-        case ColorSettings::ScrollBg:
-            if ((active && colors.scrollbg.isValid()) || (!active && colors.scrollbgi.isValid()))
-                return active ? colors.scrollbg : colors.scrollbgi;
-            return pal.color(active ? QPalette::Active : QPalette::Inactive, QPalette::Base);
-        case ColorSettings::ScrollHandle:
-            if ((active && colors.scrollh.isValid()) || (!active && colors.scrollhi.isValid()))
-                return active ? colors.scrollh : colors.scrollhi;
-            return pal.color(active ? QPalette::Active : QPalette::Inactive, QPalette::Text);
-
-        default:
-            return QColor();
-        }
+        return resolvedTextColor(pal, active ? QPalette::Active : QPalette::Inactive, type);
     }
 
     QColor textColor(bool active, ColorSettings::SystemColorTypes type)
@@ -1503,7 +1722,9 @@ namespace Settings
 
     QColor textColor(QWidget *w, ColorSettings::SystemColorTypes type)
     {
-        return textColor(w->hasFocus(), type);
+        const QPalette::ColorGroup group = !w->isEnabled() ? QPalette::Disabled :
+            w->isActiveWindow() ? QPalette::Active : QPalette::Inactive;
+        return resolvedTextColor(w->palette(), group, type);
     }
 
     QColor textColor(ColorSettings::SystemColorTypes type)
@@ -1513,270 +1734,58 @@ namespace Settings
 
     QColor uiColor(ColorSettings::UIColorTypes type)
     {
-        switch (type)
-        {
-        case ColorSettings::Grid:
-            if (colors.grid.isValid())
-                return colors.grid;
-            else
-            {
-                QStyleOptionViewItem opts;
-                opts.widget = nullptr;
-                opts.state = QStyle::State_Enabled | QStyle::State_Active | QStyle::State_HasFocus;
-                opts.direction = Qt::LayoutDirectionAuto;
-                opts.palette = qApp->palette();
-                opts.fontMetrics = qApp->fontMetrics();
-                opts.styleObject = nullptr;
-                opts.showDecorationSelected = true;
-                int gridHint = qApp->style()->styleHint(QStyle::SH_Table_GridLineColor, &opts, nullptr);
-                return static_cast<QRgb>(gridHint);
-            }
-        case ColorSettings::StudyCorrect:
-            if (colors.studycorrect.isValid())
-                return colors.studycorrect;
-            break;
-        case ColorSettings::StudyWrong:
-            if (colors.studywrong.isValid())
-                return colors.studywrong;
-            break;
-        case ColorSettings::StudyNew:
-            if (colors.studynew.isValid())
-                return colors.studynew;
-            break;
-        case ColorSettings::Inf:
-            if (colors.inf.isValid())
-                return colors.inf;
-            break;
-        case ColorSettings::Attrib:
-            if (colors.attrib.isValid())
-                return colors.attrib;
-            break;
-        case ColorSettings::Types:
-            if (colors.types.isValid())
-                return colors.types;
-            break;
-        case ColorSettings::Notes:
-            if (colors.notes.isValid())
-                return colors.notes;
-            break;
-        case ColorSettings::Fields:
-            if (colors.fields.isValid())
-                return colors.fields;
-            break;
-        case ColorSettings::Dialects:
-            if (colors.dialect.isValid())
-                return colors.dialect;
-            break;
-        case ColorSettings::KanaOnly:
-            if (colors.kanaonly.isValid())
-                return colors.kanaonly;
-            break;
-        case ColorSettings::SentenceWord:
-            if (colors.sentenceword.isValid())
-                return colors.sentenceword;
-            break;
-        case ColorSettings::KanjiExBg:
-            if (colors.kanjiexbg.isValid())
-                return colors.kanjiexbg;
-            break;
-        case ColorSettings::KanjiTestPos:
-            if (colors.kanjitestpos.isValid())
-                return colors.kanjitestpos;
-            break;
-        case ColorSettings::Oku:
-            if (colors.okucolor.isValid())
-                return colors.okucolor;
-            break;
-        case ColorSettings::N5:
-            if (colors.n5.isValid())
-                return colors.n5;
-            break;
-        case ColorSettings::N4:
-            if (colors.n4.isValid())
-                return colors.n4;
-            break;
-        case ColorSettings::N3:
-            if (colors.n3.isValid())
-                return colors.n3;
-            break;
-        case ColorSettings::N2:
-            if (colors.n2.isValid())
-                return colors.n2;
-            break;
-        case ColorSettings::N1:
-            if (colors.n1.isValid())
-                return colors.n1;
-            break;
-        case ColorSettings::KanjiNoWords:
-            if (colors.kanjinowords.isValid())
-                return colors.kanjinowords;
-            break;
-        case ColorSettings::KanjiUnsorted:
-            if (colors.kanjiunsorted.isValid())
-                return colors.kanjiunsorted;
-            break;
-        case ColorSettings::KanjiNoTranslation:
-            if (colors.kanjinotranslation.isValid())
-                return colors.kanjinotranslation;
-            break;
-        case ColorSettings::KataBg:
-            if (colors.katabg.isValid())
-                return colors.katabg;
-            break;
-        case ColorSettings::HiraBg:
-            if (colors.hirabg.isValid())
-                return colors.hirabg;
-            break;
-        case ColorSettings::SimilarText:
-            if (colors.similartext.isValid())
-                return colors.similartext;
-            break;
-        //case ColorSettings::SimilarBg:
-        //    if (colors.similarbg.isValid())
-        //        return colors.similarbg;
-        //    break;
-        //case ColorSettings::PartsBg:
-        //    if (colors.partsbg.isValid())
-        //        return colors.partsbg;
-        //    break;
-        //case ColorSettings::PartOfBg:
-        //    if (colors.partofbg.isValid())
-        //        return colors.partofbg;
-        //    break;
-        case ColorSettings::StrokeDot:
-            if (colors.strokedot.isValid())
-                return colors.strokedot;
-            break;
-        case ColorSettings::Stat1:
-            if (colors.stat1.isValid())
-                return colors.stat1;
-            break;
-        case ColorSettings::Stat2:
-            if (colors.stat2.isValid())
-                return colors.stat2;
-            break;
-        case ColorSettings::Stat3:
-            if (colors.stat3.isValid())
-                return colors.stat3;
-            break;
-        }
-
-        return defUiColor(type);
+        const QColor &color = colors.*uiColorMember(type);
+        if (colors.scheme == ColorSettings::Scheme::Custom && color.isValid())
+            return color;
+        return semanticDefault(type, qApp->palette(), colors.lighttheme);
     }
 
-    QColor defUiColor(ColorSettings::UIColorTypes type)
+    QColor uiColor(ColorSettings::UIColorTypes type, QColor background, QColor foreground)
     {
-        switch (type)
-        {
-        case ColorSettings::Grid:
-        {
-            QStyleOptionViewItem opts;
-            opts.widget = nullptr;
-            opts.state = QStyle::State_Enabled | QStyle::State_Active | QStyle::State_HasFocus;
-            opts.direction = Qt::LayoutDirectionAuto;
-            opts.palette = qApp->palette();
-            opts.fontMetrics = qApp->fontMetrics();
-            opts.styleObject = nullptr;
-            opts.showDecorationSelected = true;
-            int gridHint = qApp->style()->styleHint(QStyle::SH_Table_GridLineColor, &opts, nullptr);
-            return static_cast<QRgb>(gridHint);
-        }
-        case ColorSettings::StudyCorrect:
-            return colors.lighttheme ? studycorrectldef : studycorrectddef;
-        case ColorSettings::StudyWrong:
-            return colors.lighttheme ? studywrongldef : studywrongddef;
-        case ColorSettings::StudyNew:
-            return colors.lighttheme ? studynewldef : studynewddef;
-        case ColorSettings::Inf:
-            return colors.lighttheme ? infldef : infddef;
-        case ColorSettings::Attrib:
-            return colors.lighttheme ? attribldef : attribddef;
-        case ColorSettings::Types:
-            return colors.lighttheme ? typesldef : typesddef;
-        case ColorSettings::Notes:
-            return colors.lighttheme ? notesldef : notesddef;
-        case ColorSettings::Fields:
-            return colors.lighttheme ? fieldsldef : fieldsddef;
-        case ColorSettings::Dialects:
-            return colors.lighttheme ? dialectldef : dialectddef;
-        case ColorSettings::KanaOnly:
-            return colors.lighttheme ? kanaonlyldef : kanaonlyddef;
-        case ColorSettings::SentenceWord:
-            return colors.lighttheme ? sentencewordldef : sentencewordddef;
-        case ColorSettings::KanjiExBg:
-            return colors.lighttheme ? kanjiexbgldef : kanjiexbgddef;
-        case ColorSettings::KanjiTestPos:
-            return colors.lighttheme ? kanjitestposldef : kanjitestposddef;
-        case ColorSettings::Oku:
-            return colors.lighttheme ? okucolorldef : okucolorddef;
-        case ColorSettings::N5:
-            return colors.lighttheme ? n5ldef : n5ddef;
-        case ColorSettings::N4:
-            return colors.lighttheme ? n4ldef : n4ddef;
-        case ColorSettings::N3:
-            return colors.lighttheme ? n3ldef : n3ddef;
-        case ColorSettings::N2:
-            return colors.lighttheme ? n2ldef : n2ddef;
-        case ColorSettings::N1:
-            return colors.lighttheme ? n1ldef : n1ddef;
-        case ColorSettings::KanjiNoWords:
-            return colors.lighttheme ? nowordsldef : nowordsddef;
-        case ColorSettings::KanjiUnsorted:
-            return colors.lighttheme ? unsortedldef : unsortedddef;
-        case ColorSettings::KanjiNoTranslation:
-            return colors.lighttheme ? notranslationldef : notranslationddef;
-        case ColorSettings::KataBg:
-            return colors.lighttheme ? katabgldef : katabgddef;
-        case ColorSettings::HiraBg:
-            return colors.lighttheme ? hirabgldef : hirabgddef;
-        case ColorSettings::SimilarText:
-            return colors.lighttheme ? similartextldef : similartextddef;
-        //case ColorSettings::SimilarBg:
-        //    return qApp->style()->standardPalette().color(QPalette::Active, QPalette::Base); // colors.lighttheme ? similarbgldef : similarbgddef;
-        //case ColorSettings::PartsBg:
-        //    return qApp->style()->standardPalette().color(QPalette::Active, QPalette::Base); // colors.lighttheme ? partsbgldef : partsbgddef;
-        //case ColorSettings::PartOfBg:
-        //    return qApp->style()->standardPalette().color(QPalette::Active, QPalette::Base); // colors.lighttheme ? partofbgldef : partofbgddef;
-        case ColorSettings::StrokeDot:
-            return colors.lighttheme ? strokedotldef : strokedotddef;
-        case ColorSettings::Stat1:
-            return colors.lighttheme ? stat1ldef : stat1ddef;
-        case ColorSettings::Stat2:
-            return colors.lighttheme ? stat2ldef : stat2ddef;
-        case ColorSettings::Stat3:
-            return colors.lighttheme ? stat3ldef : stat3ddef;
-        default:
-            return QColor(0, 0, 0);
-        }
+        const QColor &color = colors.*uiColorMember(type);
+        if (colors.scheme == ColorSettings::Scheme::Custom && color.isValid())
+            return color;
+        return readableColor(semanticDefault(type, qApp->palette(), colors.lighttheme), background, foreground);
     }
 
-    void updatePalette(QWidget *w)
+    void setUiTextColor(QWidget *widget, ColorSettings::UIColorTypes type)
     {
-        QPalette newpal = w->palette();
-        newpal.setColor(QPalette::Active, QPalette::Base, textColor(true, ColorSettings::Bg));
-        newpal.setColor(QPalette::Active, QPalette::Text, textColor(true, ColorSettings::Text));
-        newpal.setColor(QPalette::Active, QPalette::Highlight, textColor(true, ColorSettings::SelBg));
-        newpal.setColor(QPalette::Active, QPalette::HighlightedText, textColor(true, ColorSettings::SelText));
-        newpal.setColor(QPalette::Inactive, QPalette::Base, textColor(false, ColorSettings::Bg));
-        newpal.setColor(QPalette::Inactive, QPalette::Text, textColor(false, ColorSettings::Text));
-        newpal.setColor(QPalette::Inactive, QPalette::Highlight, textColor(false, ColorSettings::SelBg));
-        newpal.setColor(QPalette::Inactive, QPalette::HighlightedText, textColor(false, ColorSettings::SelText));
-        newpal.setBrush(QPalette::Active, QPalette::Base, textColor(true, ColorSettings::Bg));
-        newpal.setBrush(QPalette::Active, QPalette::Text, textColor(true, ColorSettings::Text));
-        newpal.setBrush(QPalette::Active, QPalette::Highlight, textColor(true, ColorSettings::SelBg));
-        newpal.setBrush(QPalette::Active, QPalette::HighlightedText, textColor(true, ColorSettings::SelText));
-        newpal.setBrush(QPalette::Inactive, QPalette::Base, textColor(false, ColorSettings::Bg));
-        newpal.setBrush(QPalette::Inactive, QPalette::Text, textColor(false, ColorSettings::Text));
-        newpal.setBrush(QPalette::Inactive, QPalette::Highlight, textColor(false, ColorSettings::SelBg));
-        newpal.setBrush(QPalette::Inactive, QPalette::HighlightedText, textColor(false, ColorSettings::SelText));
-        w->setPalette(newpal);
+        const auto applyColor = [widget] {
+            const int index = widget->property("zkanjiTextColorRole").toInt();
+            if (index == ColorSettings::UIColorCount)
+                return;
+            const QWidget *surface = widget;
+            while (!surface->autoFillBackground() && !surface->isWindow() && surface->parentWidget())
+                surface = surface->parentWidget();
+            const QPalette palette = surface->palette();
+            const QColor color = uiColor(static_cast<ColorSettings::UIColorTypes>(index),
+                palette.color(surface->backgroundRole()),
+                palette.color(surface->backgroundRole() == QPalette::Base ? QPalette::Text : QPalette::WindowText));
+            widget->setStyleSheet(QStringLiteral("color: %1").arg(color.name()));
+        };
 
-        QList<QWidget*> ws = w->findChildren<QWidget*>(QString(), Qt::FindDirectChildrenOnly);
-        for (QWidget *ww : ws)
-            updatePalette(ww);
-        //QAbstractScrollArea *sw = dynamic_cast<QAbstractScrollArea*>(w);
-        //if (sw != nullptr && sw->viewport() != nullptr)
-        //    updatePalette(sw->viewport());
+        if (type == ColorSettings::UIColorCount)
+        {
+            if (widget->property("zkanjiTextColorRole").isValid())
+                widget->setProperty("zkanjiTextColorRole", static_cast<int>(type));
+            widget->setStyleSheet(QString());
+            return;
+        }
+
+        if (!widget->property("zkanjiTextColorRole").isValid())
+            QObject::connect(gUI, &GlobalUI::settingsChanged, widget, applyColor);
+        widget->setProperty("zkanjiTextColorRole", static_cast<int>(type));
+        applyColor();
+    }
+
+    QColor defUiColor(ColorSettings::UIColorTypes type, const QPalette &palette)
+    {
+        return semanticDefault(type, palette, isLightPalette(palette));
+    }
+
+    bool colorOkurigana()
+    {
+        return colors.scheme != ColorSettings::Scheme::Custom || colors.coloroku;
     }
 
     double scaling()

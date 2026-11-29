@@ -51,7 +51,6 @@ ZListView::ZListView(QWidget *parent) : base(parent), selection(new RangeSelecti
     verticalHeader()->setDefaultSectionSize(Settings::scaled(20));
 
     connect(gUI, &GlobalUI::settingsChanged, this, &ZListView::settingsChanged);
-    Settings::updatePalette(this);
 
     //qApp->postEvent(this, new ConstructedEvent);
 
@@ -918,7 +917,8 @@ void ZListView::setItemDelegate(ZListViewItemDelegate *newdel)
 
 void ZListView::settingsChanged()
 {
-    Settings::updatePalette(this);
+    if (dragColorScheme)
+        setDragColorScheme(true);
 
     viewport()->update();
 
@@ -2528,32 +2528,22 @@ void ZListView::updateDragIndicator()
 
 void ZListView::setDragColorScheme(bool turnon)
 {
-    static bool schemeon = false;
-    if (schemeon == turnon)
+    if (!turnon && !dragColorScheme)
         return;
 
-    schemeon = turnon;
-
-    QPalette newpal = palette();
-
-    if (schemeon)
+    dragColorScheme = turnon;
+    if (!turnon)
     {
-        // Change palette color of highlighted text and background to the inactive scheme.
-
-        dragbgcol = palette().color(QPalette::Active, QPalette::Highlight);
-        dragtextcol = palette().color(QPalette::Active, QPalette::HighlightedText);
-
-        newpal.setColor(QPalette::Active, QPalette::Highlight, palette().color(QPalette::Inactive, QPalette::Highlight));
-        newpal.setColor(QPalette::Active, QPalette::HighlightedText, palette().color(QPalette::Inactive, QPalette::HighlightedText));
-    }
-    else
-    {
-        // Restores original palette colors saved when scheme was turned on.
-        newpal.setColor(QPalette::Active, QPalette::Highlight, dragbgcol);
-        newpal.setColor(QPalette::Active, QPalette::HighlightedText, dragtextcol);
+        setPalette(QPalette());
+        return;
     }
 
-    setPalette(newpal);
+    // Only override the view's selection roles for the duration of the drag.
+    QPalette selection = parentWidget() ? parentWidget()->palette() : QApplication::palette();
+    selection.resolve(0);
+    for (auto role : { QPalette::Highlight, QPalette::HighlightedText })
+        selection.setBrush(QPalette::Active, role, selection.brush(QPalette::Inactive, role));
+    setPalette(selection);
 }
 
 void ZListView::_invalidate()

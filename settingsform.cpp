@@ -102,12 +102,12 @@ void fontPreviewWidget::paintEvent(QPaintEvent *e)
     getContentsMargins(&l, &t, &rr, &b);
     QRect r = rect();
     r.adjust(l, t, -rr, -b);
-    p.fillRect(r, Settings::textColor(this, ColorSettings::Bg));
+    p.fillRect(r, printSample ? QColor(Qt::white) : Settings::textColor(this, ColorSettings::Bg));
 
     r.adjust(4, 0, -4, 0);
     p.setClipRect(r);
 
-    p.setPen(Settings::textColor(this, ColorSettings::Text));
+    p.setPen(printSample ? QColor(Qt::black) : Settings::textColor(this, ColorSettings::Text));
 
     QString str = toKana(tr("hiraganaKATAKANA"), true) + QChar(0x611f) + QChar(0x3058) + QChar(0x5e79) + QChar(0x4e8b) + QChar(0x6f22) + QChar(0x5b57) + QChar(0x76e3) + QChar(0x4e8b) + QChar(0x5b8c) + QChar(0x6cbb);
 
@@ -356,63 +356,24 @@ SettingsForm::SettingsForm(QWidget *parent) : base(parent), ui(new Ui::SettingsF
     ui->pagesTree->setCurrentItem(pageTreeItem(ui->pagesStack->indexOf(showpage)));
     ui->pagesStack->setCurrentWidget(showpage);
 
-    //QStyleOptionViewItem gridopt;
-    //gridopt.initFrom(ui->sitesTable);
-    //ui->colGridCBox->setDefaultColor(static_cast<QRgb>(qApp->style()->styleHint(QStyle::SH_Table_GridLineColor, &gridopt, ui->sitesTable)));
-    ui->colGridCBox->setDefaultColor(Settings::defUiColor(ColorSettings::Grid));
-
-    ui->colBgCBox->setDefaultColor(qApp->palette().color(QPalette::Active, QPalette::Base));
-    ui->colTextCBox->setDefaultColor(qApp->palette().color(QPalette::Active, QPalette::Text));
-    ui->colSelBgCBox->setDefaultColor(qApp->palette().color(QPalette::Active, QPalette::Highlight));
-    ui->colSelTextCBox->setDefaultColor(qApp->palette().color(QPalette::Active, QPalette::HighlightedText));
-    ui->coliBgCBox->setDefaultColor(qApp->palette().color(QPalette::Inactive, QPalette::Base));
-    ui->coliTextCBox->setDefaultColor(qApp->palette().color(QPalette::Inactive, QPalette::Text));
-    ui->coliSelBgCBox->setDefaultColor(qApp->palette().color(QPalette::Inactive, QPalette::Highlight));
-    ui->coliSelTextCBox->setDefaultColor(qApp->palette().color(QPalette::Inactive, QPalette::HighlightedText));
-
-    ui->colScrollBgCBox->setDefaultColor(qApp->palette().color(QPalette::Active, QPalette::Base));
-    ui->colScrollCBox->setDefaultColor(qApp->palette().color(QPalette::Inactive, QPalette::Text));
-    ui->coliScrollBgCBox->setDefaultColor(qApp->palette().color(QPalette::Active, QPalette::Base));
-    ui->coliScrollCBox->setDefaultColor(qApp->palette().color(QPalette::Inactive, QPalette::Text));
-
-    ui->colStudyCorrectCBox->setDefaultColor(Settings::defUiColor(ColorSettings::StudyCorrect));
-    ui->colStudyWrongCBox->setDefaultColor(Settings::defUiColor(ColorSettings::StudyWrong));
-    ui->colStudyNewCBox->setDefaultColor(Settings::defUiColor(ColorSettings::StudyNew));
-
-    ui->colInfCBox->setDefaultColor(Settings::defUiColor(ColorSettings::Inf));
-    ui->colAttribCBox->setDefaultColor(Settings::defUiColor(ColorSettings::Attrib));
-    ui->colTypeCBox->setDefaultColor(Settings::defUiColor(ColorSettings::Types));
-    ui->colUsageCBox->setDefaultColor(Settings::defUiColor(ColorSettings::Notes));
-    ui->colFieldCBox->setDefaultColor(Settings::defUiColor(ColorSettings::Fields));
-    ui->colDialectCBox->setDefaultColor(Settings::defUiColor(ColorSettings::Dialects));
-    ui->colKanaCBox->setDefaultColor(Settings::defUiColor(ColorSettings::KanaOnly));
-    ui->colSentenceWordCBox->setDefaultColor(Settings::defUiColor(ColorSettings::SentenceWord));
-    ui->colKanjiExCBox->setDefaultColor(Settings::defUiColor(ColorSettings::KanjiExBg));
-    ui->colStrokeDotCBox->setDefaultColor(Settings::defUiColor(ColorSettings::StrokeDot));
-    ui->colKanjiTestPosCBox->setDefaultColor(Settings::defUiColor(ColorSettings::KanjiTestPos));
-
-    ui->colN5CBox->setDefaultColor(Settings::defUiColor(ColorSettings::N5));
-    ui->colN4CBox->setDefaultColor(Settings::defUiColor(ColorSettings::N4));
-    ui->colN3CBox->setDefaultColor(Settings::defUiColor(ColorSettings::N3));
-    ui->colN2CBox->setDefaultColor(Settings::defUiColor(ColorSettings::N2));
-    ui->colN1CBox->setDefaultColor(Settings::defUiColor(ColorSettings::N1));
-
-    ui->colNoWordsCBox->setDefaultColor(Settings::defUiColor(ColorSettings::KanjiNoWords));
-    ui->colUnsortedCBox->setDefaultColor(Settings::defUiColor(ColorSettings::KanjiUnsorted));
-    ui->colNoTranslationCBox->setDefaultColor(Settings::defUiColor(ColorSettings::KanjiNoTranslation));
-
-    ui->colOkuCBox->setDefaultColor(Settings::defUiColor(ColorSettings::Oku));
-
-    ui->bgKataCBox->setDefaultColor(Settings::defUiColor(ColorSettings::KataBg));
-    ui->bgHiraCBox->setDefaultColor(Settings::defUiColor(ColorSettings::HiraBg));
-    ui->textSimilarCBox->setDefaultColor(Settings::defUiColor(ColorSettings::SimilarText));
-    //ui->bgSimilarCBox->setDefaultColor(qApp->style()->palette().color(QPalette::Active, QPalette::Base) /*Settings::defUiColor(ColorSettings::SimilarBg)*/);
-    //ui->bgPartsCBox->setDefaultColor(qApp->style()->palette().color(QPalette::Active, QPalette::Base) /*Settings::defUiColor(ColorSettings::PartsBg)*/);
-    //ui->bgPartOfCBox->setDefaultColor(qApp->style()->palette().color(QPalette::Active, QPalette::Base) /*Settings::defUiColor(ColorSettings::PartOfBg)*/);
-
-    ui->colStat1CBox->setDefaultColor(Settings::defUiColor(ColorSettings::Stat1));
-    ui->colStat2CBox->setDefaultColor(Settings::defUiColor(ColorSettings::Stat2));
-    ui->colStat3CBox->setDefaultColor(Settings::defUiColor(ColorSettings::Stat3));
+    // Use the order of SystemColorTypes and UIColorTypes for the editors.
+    activeColorBoxes = {{
+        ui->colBgCBox, ui->colTextCBox, ui->colSelBgCBox, ui->colSelTextCBox,
+        ui->colScrollBgCBox, ui->colScrollCBox
+    }};
+    inactiveColorBoxes = {{
+        ui->coliBgCBox, ui->coliTextCBox, ui->coliSelBgCBox, ui->coliSelTextCBox,
+        ui->coliScrollBgCBox, ui->coliScrollCBox
+    }};
+    semanticColorBoxes = {{
+        ui->colGridCBox, ui->colStudyCorrectCBox, ui->colStudyWrongCBox, ui->colStudyNewCBox,
+        ui->colInfCBox, ui->colAttribCBox, ui->colTypeCBox, ui->colUsageCBox,
+        ui->colFieldCBox, ui->colDialectCBox, ui->colKanaCBox, ui->colSentenceWordCBox, ui->colKanjiTestPosCBox,
+        ui->colOkuCBox, ui->colN5CBox, ui->colN4CBox, ui->colN3CBox, ui->colN2CBox, ui->colN1CBox,
+        ui->colNoWordsCBox, ui->colUnsortedCBox, ui->colNoTranslationCBox, ui->bgKataCBox, ui->bgHiraCBox,
+        ui->textSimilarCBox, ui->colStrokeDotCBox, ui->colKanjiExCBox, ui->colStat1CBox, ui->colStat2CBox, ui->colStat3CBox
+    }};
+    ui->printPreview->setPrintSample();
 
     QLocale validatorlocale;
     validatorlocale.setNumberOptions(QLocale::OmitGroupSeparator);
@@ -468,6 +429,14 @@ SettingsForm::SettingsForm(QWidget *parent) : base(parent), ui(new Ui::SettingsF
     ui->sitesTable->horizontalHeader()->setDefaultAlignment(Qt::AlignLeft);
 
     reset();
+
+    connect(ui->colorSchemeBox, QOverload<int>::of(&QComboBox::currentIndexChanged), this, &SettingsForm::updateColorEditor);
+    connect(ui->copySystemColorsButton, &QPushButton::clicked, this, &SettingsForm::copySystemColors);
+    connect(ui->resetCustomColorsButton, &QPushButton::clicked, this, [this] { setCustomColors(ColorSettings()); });
+    connect(ui->useInactiveBox, &QCheckBox::toggled, this, &SettingsForm::updateColorEditor);
+    connect(ui->colBgCBox, &ZColorComboBox::currentColorChanged, this, &SettingsForm::updateColorEditor);
+    connect(ui->colTextCBox, &ZColorComboBox::currentColorChanged, this, &SettingsForm::updateColorEditor);
+    connect(gUI, &GlobalUI::settingsChanged, this, &SettingsForm::updateColorEditor);
 
     ui->kanjiPreview->installEventFilter(this);
 
@@ -585,22 +554,6 @@ void SettingsForm::reset()
     ui->kanjiRef3CBox->setCurrentIndex(Settings::kanji.mainref3);
     ui->kanjiRef4CBox->setCurrentIndex(Settings::kanji.mainref4);
 
-    ui->okuColorBox->setChecked(Settings::colors.coloroku);
-    ui->colOkuCBox->setCurrentColor(Settings::colors.okucolor);
-    on_okuColorBox_toggled();
-
-    ui->bgKataCBox->setCurrentColor(Settings::colors.katabg);
-    ui->bgHiraCBox->setCurrentColor(Settings::colors.hirabg);
-    ui->textSimilarCBox->setCurrentColor(Settings::colors.similartext);
-    //ui->bgSimilarCBox->setCurrentColor(Settings::colors.similarbg);
-    //ui->bgPartsCBox->setCurrentColor(Settings::colors.partsbg);
-    //ui->bgPartOfCBox->setCurrentColor(Settings::colors.partofbg);
-
-    ui->colStat1CBox->setCurrentColor(Settings::colors.stat1);
-    ui->colStat2CBox->setCurrentColor(Settings::colors.stat2);
-    ui->colStat3CBox->setCurrentColor(Settings::colors.stat3);
-
-
     ((KanjiRefListModel*)ui->refTable->model())->reset();
 
     ui->kanjiPartsBox->setChecked(Settings::kanji.listparts);
@@ -642,48 +595,8 @@ void SettingsForm::reset()
     ui->kanjiSizeCBox->setCurrentText(QString::number(Settings::fonts.kanjifontsize));
     on_kanjiSizeCBox_currentIndexChanged(ui->kanjiSizeCBox->currentIndex());
 
-    ui->useInactiveBox->setChecked(Settings::colors.useinactive);
-    ui->colBgCBox->setCurrentColor(Settings::colors.bg);
-    ui->colTextCBox->setCurrentColor(Settings::colors.text);
-    ui->colSelBgCBox->setCurrentColor(Settings::colors.selbg);
-    ui->colSelTextCBox->setCurrentColor(Settings::colors.seltext);
-    ui->coliBgCBox->setCurrentColor(Settings::colors.bgi);
-    ui->coliTextCBox->setCurrentColor(Settings::colors.texti);
-    ui->coliSelBgCBox->setCurrentColor(Settings::colors.selbgi);
-    ui->coliSelTextCBox->setCurrentColor(Settings::colors.seltexti);
-
-    ui->colGridCBox->setCurrentColor(Settings::colors.grid);
-
-    ui->colScrollBgCBox->setCurrentColor(Settings::colors.scrollbg);
-    ui->colScrollCBox->setCurrentColor(Settings::colors.scrollh);
-    ui->coliScrollBgCBox->setCurrentColor(Settings::colors.scrollbgi);
-    ui->coliScrollCBox->setCurrentColor(Settings::colors.scrollhi);
-
-    ui->colStudyCorrectCBox->setCurrentColor(Settings::colors.studycorrect);
-    ui->colStudyWrongCBox->setCurrentColor(Settings::colors.studywrong);
-    ui->colStudyNewCBox->setCurrentColor(Settings::colors.studynew);
-
-    ui->colInfCBox->setCurrentColor(Settings::colors.inf);
-    ui->colAttribCBox->setCurrentColor(Settings::colors.attrib);
-    ui->colTypeCBox->setCurrentColor(Settings::colors.types);
-    ui->colUsageCBox->setCurrentColor(Settings::colors.notes);
-    ui->colFieldCBox->setCurrentColor(Settings::colors.fields);
-    ui->colDialectCBox->setCurrentColor(Settings::colors.dialect);
-    ui->colKanaCBox->setCurrentColor(Settings::colors.kanaonly);
-    ui->colSentenceWordCBox->setCurrentColor(Settings::colors.sentenceword);
-    ui->colKanjiExCBox->setCurrentColor(Settings::colors.kanjiexbg);
-    ui->colStrokeDotCBox->setCurrentColor(Settings::colors.strokedot);
-    ui->colKanjiTestPosCBox->setCurrentColor(Settings::colors.kanjitestpos);
-
-    ui->colN5CBox->setCurrentColor(Settings::colors.n5);
-    ui->colN4CBox->setCurrentColor(Settings::colors.n4);
-    ui->colN3CBox->setCurrentColor(Settings::colors.n3);
-    ui->colN2CBox->setCurrentColor(Settings::colors.n2);
-    ui->colN1CBox->setCurrentColor(Settings::colors.n1);
-
-    ui->colNoWordsCBox->setCurrentColor(Settings::colors.kanjinowords);
-    ui->colUnsortedCBox->setCurrentColor(Settings::colors.kanjiunsorted);
-    ui->colNoTranslationCBox->setCurrentColor(Settings::colors.kanjinotranslation);
+    ui->colorSchemeBox->setCurrentIndex(static_cast<int>(Settings::colors.scheme));
+    setCustomColors(Settings::colors);
 
     ui->studyIncludeCBox->setCurrentIndex((int)Settings::study.includedays);
     ui->studyIncludeEdit->setText(QString::number(Settings::study.includecount));
@@ -846,20 +759,6 @@ void SettingsForm::applyClicked()
         Settings::kanji.mainref3 = ui->kanjiRef3CBox->currentIndex();
     if (ui->kanjiRef4CBox->currentIndex() != -1)
         Settings::kanji.mainref4 = ui->kanjiRef4CBox->currentIndex();
-    Settings::colors.coloroku = ui->okuColorBox->isChecked();
-    Settings::colors.okucolor = ui->colOkuCBox->currentColor();
-
-    Settings::colors.katabg = ui->bgKataCBox->currentColor();
-    Settings::colors.hirabg = ui->bgHiraCBox->currentColor();
-    Settings::colors.similartext = ui->textSimilarCBox->currentColor();
-    //Settings::colors.similarbg = ui->bgSimilarCBox->currentColor();
-    //Settings::colors.partsbg = ui->bgPartsCBox->currentColor();
-    //Settings::colors.partofbg = ui->bgPartOfCBox->currentColor();
-
-    Settings::colors.stat1 = ui->colStat1CBox->currentColor();
-    Settings::colors.stat2 = ui->colStat2CBox->currentColor();
-    Settings::colors.stat3 = ui->colStat3CBox->currentColor();
-
     ((KanjiRefListModel*)ui->refTable->model())->apply();
 
 
@@ -931,48 +830,7 @@ void SettingsForm::applyClicked()
     Settings::fonts.kanjifontsize = ui->kanjiSizeCBox->currentText().toInt();
 
 
-    Settings::colors.useinactive = ui->useInactiveBox->isChecked();
-    Settings::colors.bg = ui->colBgCBox->currentColor();
-    Settings::colors.text = ui->colTextCBox->currentColor();
-    Settings::colors.selbg = ui->colSelBgCBox->currentColor();
-    Settings::colors.seltext = ui->colSelTextCBox->currentColor();
-    Settings::colors.bgi = ui->coliBgCBox->currentColor();
-    Settings::colors.texti = ui->coliTextCBox->currentColor();
-    Settings::colors.selbgi = ui->coliSelBgCBox->currentColor();
-    Settings::colors.seltexti = ui->coliSelTextCBox->currentColor();
-
-    Settings::colors.grid = ui->colGridCBox->currentColor();
-
-    Settings::colors.scrollbg = ui->colScrollBgCBox->currentColor();
-    Settings::colors.scrollh = ui->colScrollCBox->currentColor();
-    Settings::colors.scrollbgi = ui->coliScrollBgCBox->currentColor();
-    Settings::colors.scrollhi = ui->coliScrollCBox->currentColor();
-
-    Settings::colors.studycorrect = ui->colStudyCorrectCBox->currentColor();
-    Settings::colors.studywrong = ui->colStudyWrongCBox->currentColor();
-    Settings::colors.studynew = ui->colStudyNewCBox->currentColor();
-
-    Settings::colors.inf = ui->colInfCBox->currentColor();
-    Settings::colors.attrib = ui->colAttribCBox->currentColor();
-    Settings::colors.types = ui->colTypeCBox->currentColor();
-    Settings::colors.notes = ui->colUsageCBox->currentColor();
-    Settings::colors.fields = ui->colFieldCBox->currentColor();
-    Settings::colors.dialect = ui->colDialectCBox->currentColor();
-    Settings::colors.kanaonly = ui->colKanaCBox->currentColor();
-    Settings::colors.sentenceword = ui->colSentenceWordCBox->currentColor();
-    Settings::colors.kanjiexbg = ui->colKanjiExCBox->currentColor();
-    Settings::colors.strokedot = ui->colStrokeDotCBox->currentColor();
-    Settings::colors.kanjitestpos = ui->colKanjiTestPosCBox->currentColor();
-
-    Settings::colors.n5 = ui->colN5CBox->currentColor();
-    Settings::colors.n4 = ui->colN4CBox->currentColor();
-    Settings::colors.n3 = ui->colN3CBox->currentColor();
-    Settings::colors.n2 = ui->colN2CBox->currentColor();
-    Settings::colors.n1 = ui->colN1CBox->currentColor();
-
-    Settings::colors.kanjinowords = ui->colNoWordsCBox->currentColor();
-    Settings::colors.kanjiunsorted = ui->colUnsortedCBox->currentColor();
-    Settings::colors.kanjinotranslation = ui->colNoTranslationCBox->currentColor();
+    Settings::colors = customColors();
 
     Settings::study.includedays = (StudySettings::IncludeDays)ui->studyIncludeCBox->currentIndex();
     val = ui->studyIncludeEdit->text().toInt(&ok);
@@ -1056,6 +914,96 @@ void SettingsForm::applyClicked()
 
     Settings::saveIniFile();
     refreshDictionaryUpdates();
+}
+
+void SettingsForm::setCustomColors(const ColorSettings &colors)
+{
+    QSignalBlocker blockInactive(ui->useInactiveBox);
+    colorDraft = colors;
+    ui->useInactiveBox->setChecked(colors.useinactive);
+    ui->okuColorBox->setChecked(colors.coloroku);
+
+    // Install the Default rows before selecting their saved values.
+    const QPalette &base = colors.hasCustomBase ? colors.customBase : gUI->systemPalette();
+    updateColorDefaults(base, Settings::customPalette(gUI->systemPalette(), colors));
+    for (int index = 0; index != ColorSettings::SystemColorCount; ++index)
+    {
+        const auto type = static_cast<ColorSettings::SystemColorTypes>(index);
+        activeColorBoxes[index]->setCurrentColor(colors.*Settings::systemColorMember(type, true));
+        inactiveColorBoxes[index]->setCurrentColor(colors.*Settings::systemColorMember(type, false));
+    }
+    for (int index = 0; index != ColorSettings::UIColorCount; ++index)
+        semanticColorBoxes[index]->setCurrentColor(colors.*Settings::uiColorMember(static_cast<ColorSettings::UIColorTypes>(index)));
+
+    updateColorEditor();
+}
+
+ColorSettings SettingsForm::customColors() const
+{
+    ColorSettings result = colorDraft;
+    result.scheme = static_cast<ColorSettings::Scheme>(ui->colorSchemeBox->currentIndex());
+    result.useinactive = ui->useInactiveBox->isChecked();
+    result.coloroku = ui->okuColorBox->isChecked();
+    for (int index = 0; index != ColorSettings::SystemColorCount; ++index)
+    {
+        const auto type = static_cast<ColorSettings::SystemColorTypes>(index);
+        result.*Settings::systemColorMember(type, true) = activeColorBoxes[index]->currentColor();
+        result.*Settings::systemColorMember(type, false) = inactiveColorBoxes[index]->currentColor();
+    }
+    for (int index = 0; index != ColorSettings::UIColorCount; ++index)
+        result.*Settings::uiColorMember(static_cast<ColorSettings::UIColorTypes>(index)) = semanticColorBoxes[index]->currentColor();
+    return result;
+}
+
+void SettingsForm::updateColorDefaults(const QPalette &base, const QPalette &effective)
+{
+    for (int index = 0; index != ColorSettings::SystemColorCount; ++index)
+    {
+        const auto type = static_cast<ColorSettings::SystemColorTypes>(index);
+        activeColorBoxes[index]->setDefaultColor(Settings::defaultTextColor(base, QPalette::Active, type));
+        inactiveColorBoxes[index]->setDefaultColor(Settings::defaultTextColor(base, QPalette::Inactive, type));
+    }
+    for (int index = 0; index != ColorSettings::UIColorCount; ++index)
+        semanticColorBoxes[index]->setDefaultColor(Settings::defUiColor(static_cast<ColorSettings::UIColorTypes>(index), effective));
+}
+
+void SettingsForm::updateColorEditor()
+{
+    const ColorSettings draft = customColors();
+    const bool custom = draft.scheme == ColorSettings::Scheme::Custom;
+    ui->copySystemColorsButton->setEnabled(custom);
+    ui->resetCustomColorsButton->setEnabled(custom);
+    ui->useInactiveBox->setEnabled(custom);
+    for (auto *box : activeColorBoxes)
+        box->setEnabled(custom);
+    for (auto *box : inactiveColorBoxes)
+        box->setEnabled(custom && draft.useinactive);
+
+    ui->wordColorsPage->setEnabled(custom);
+    ui->kanjiColorsPage->setEnabled(custom);
+    ui->studyColorsPage->setEnabled(custom);
+    semanticColorBoxes[ColorSettings::Grid]->setEnabled(custom);
+    on_okuColorBox_toggled();
+
+    const QPalette &base = draft.hasCustomBase ? draft.customBase : gUI->systemPalette();
+    updateColorDefaults(base, Settings::customPalette(gUI->systemPalette(), draft));
+}
+
+void SettingsForm::copySystemColors()
+{
+    ColorSettings snapshot;
+    snapshot.customBase = gUI->captureSystemPalette();
+    snapshot.hasCustomBase = true;
+
+    // Show the copied editable Qt roles. Semantic defaults still adjust to their
+    // drawing surfaces and are now based on the captured palette.
+    for (int index = 0; index != ColorSettings::SystemColorCount; ++index)
+    {
+        const auto type = static_cast<ColorSettings::SystemColorTypes>(index);
+        snapshot.*Settings::systemColorMember(type, true) = Settings::defaultTextColor(snapshot.customBase, QPalette::Active, type);
+        snapshot.*Settings::systemColorMember(type, false) = Settings::defaultTextColor(snapshot.customBase, QPalette::Inactive, type);
+    }
+    setCustomColors(snapshot);
 }
 
 void SettingsForm::on_backupFolderButton_clicked()
@@ -1377,6 +1325,7 @@ bool SettingsForm::eventFilter(QObject *o, QEvent *e)
 
         p.setFont(kfont);
 
+        p.setPen(Settings::textColor(ui->kanjiPreview, ColorSettings::Text));
         drawTextBaseline(&p, r.left(), r.top() + r.height() * 0.86, true, QRect(r.left(), r.top(), r.width() - 1, r.height() - 1), QChar(0x6f22)) ;
 
         return false;

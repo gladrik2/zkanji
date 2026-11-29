@@ -67,7 +67,9 @@ ZDockOverlay::~ZDockOverlay()
 void ZDockOverlay::paintEvent(QPaintEvent * /*e*/)
 {
     QPainter p(this);
-    p.fillRect(rect(), QColor(64, 130, 225, 128));
+    QColor highlight = palette().color(QPalette::Highlight);
+    highlight.setAlpha(128);
+    p.fillRect(rect(), highlight);
 }
 
 

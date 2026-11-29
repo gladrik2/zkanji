@@ -18,6 +18,7 @@
 #include <QBasicTimer>
 
 #include <memory>
+#include "colorsettings.h"
 
 
 class ZKanjiForm;
@@ -28,6 +29,9 @@ class KanjiInfoForm;
 class QXmlStreamReader;
 class QXmlStreamWriter;
 class Dictionary;
+#ifdef Q_OS_LINUX
+class GtkDesktopPalette;
+#endif
 class QWindow;
 class QSpacerItem;
 
@@ -229,6 +233,9 @@ public:
     // behavior.
     void applySettings();
 
+    const QPalette &systemPalette() const;
+    QPalette captureSystemPalette();
+
     // Sets the application stylesheet to have some stretch sizes and colors.
     void applyStyleSheet();
 
@@ -309,10 +316,6 @@ public slots:
     // Load dictionary ordering and window states after the data files were initialized.
     void loadStates();
 
-    // Determines whether we are currently working with a light or dark color palette, and
-    // updates the lighttheme value in ColorSettings.
-    void checkColorTheme();
-
     // 0: From Japanese, 1: To Japanese, 2: Kanji popup.
     void showPopup(int which);
 
@@ -369,6 +372,24 @@ private slots:
     void scaledWidgetDestroyed(QObject *o);
 private:
     GlobalUI(QObject *parent = nullptr);
+
+    void checkColorTheme();
+    void readSystemPalette();
+    void applyColorScheme(bool desktopChanged = false);
+    void systemColorsChanged(bool applicationPaletteChanged = false);
+
+    QPalette desktopPalette;
+    QString desktopStyle;
+    ColorSettings::Scheme appliedScheme = ColorSettings::Scheme::System;
+    bool colorsInitialized = false;
+    bool appliedCustomBase = false;
+    bool fusionOverride = false;
+    bool paletteOverridden = false;
+    bool changingPalette = false;
+    bool paletteUpdatePending = false;
+#ifdef Q_OS_LINUX
+    std::unique_ptr<GtkDesktopPalette> gtkPalette;
+#endif
 
     // Installs and uninstalls system wide shortcuts for the popup dictionaries.
     void installShortcuts(bool install);

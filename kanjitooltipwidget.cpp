@@ -5,7 +5,6 @@
 **/
 
 #include <QApplication>
-#include <QToolTip>
 #include <QStringBuilder>
 #include <QPainter>
 
@@ -34,7 +33,6 @@ KanjiToolTipWidget::KanjiToolTipWidget(QWidget *parent) : base(parent), hpad(4),
 
     setForegroundRole(QPalette::ToolTipText);
     setBackgroundRole(QPalette::ToolTipBase);
-    setPalette(QToolTip::palette());
 }
 
 KanjiToolTipWidget::~KanjiToolTipWidget()
@@ -68,6 +66,9 @@ void KanjiToolTipWidget::paintEvent(QPaintEvent *e)
         recalculateSize();
 
     QPainter p(this);
+    const QColor tooltipText = palette().color(QPalette::Inactive, QPalette::ToolTipText);
+    const QColor tooltipBase = palette().color(QPalette::Inactive, QPalette::ToolTipBase);
+    p.setPen(tooltipText);
 
     KanjiEntry *k = ZKanji::kanjis[index];
 
@@ -239,7 +240,7 @@ void KanjiToolTipWidget::paintEvent(QPaintEvent *e)
         }
 
         int pos = str.indexOf('.');
-        if (!Settings::colors.coloroku || pos == -1)
+        if (!Settings::colorOkurigana() || pos == -1)
         {
             drawTextBaseline(&p, rowx, rowy, false, QRect(), str);
             rowx += w;
@@ -251,7 +252,7 @@ void KanjiToolTipWidget::paintEvent(QPaintEvent *e)
             drawTextBaseline(&p, rowx, rowy, false, QRect(), part);
             rowx += w;
 
-            p.setPen(Settings::uiColor(ColorSettings::Oku));
+            p.setPen(Settings::uiColor(ColorSettings::Oku, tooltipBase, tooltipText));
             part = str.mid(pos + 1, str.size() - pos - 1 - (ix == siz - 1 ? 0 : 1));
             w = kkfm.width(part);
             drawTextBaseline(&p, rowx, rowy, false, QRect(), part);

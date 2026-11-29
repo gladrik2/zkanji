@@ -10,9 +10,11 @@
 #include <QtCore>
 #include <QMainWindow>
 #include <QFrame>
+#include <array>
 #include "fastarray.h"
 #include "dialogwindow.h"
 #include "zlistboxmodel.h"
+#include "colorsettings.h"
 
 namespace Ui {
     class SettingsForm;
@@ -29,6 +31,7 @@ public:
 
     // Changes the fonts displayed in the preview.
     void setFonts(const QString &kf, const QString &df, const QString &nf, FontStyle nfs, LineSize siz);
+    void setPrintSample() { printSample = true; }
 
     virtual QSize minimumSizeHint() const override;
     virtual QSize sizeHint() const override;
@@ -40,6 +43,7 @@ private:
     QString notesfont;
     FontStyle notestyle;
     LineSize sizes;
+    bool printSample = false;
 
     // Cached size hint height.
     mutable int sizeheight;
@@ -83,6 +87,7 @@ private:
 enum class SettingsPage { Default, Printing, DictionaryUpdates };
 
 class QTreeWidgetItem;
+class ZColorComboBox;
 class SettingsForm : public DialogWindow
 {
     Q_OBJECT
@@ -131,6 +136,11 @@ protected:
     virtual bool eventFilter(QObject *o, QEvent *e) override;
 private:
     void translateTexts();
+    void setCustomColors(const ColorSettings &colors);
+    ColorSettings customColors() const;
+    void updateColorDefaults(const QPalette &base, const QPalette &effective);
+    void updateColorEditor();
+    void copySystemColors();
 
     // Updates se and ss to contain the selection start and selection end. The end of the
     // selection can be in front of the start, which is the cursor position.
@@ -143,6 +153,11 @@ private:
     void refreshDictionaryUpdates();
 
     Ui::SettingsForm *ui;
+
+    ColorSettings colorDraft;
+    std::array<ZColorComboBox*, ColorSettings::SystemColorCount> activeColorBoxes;
+    std::array<ZColorComboBox*, ColorSettings::SystemColorCount> inactiveColorBoxes;
+    std::array<ZColorComboBox*, ColorSettings::UIColorCount> semanticColorBoxes;
 
     bool ignoresitechange;
     // Start of last selection in the siteUrlEdit.

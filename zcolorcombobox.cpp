@@ -423,15 +423,16 @@ void ZColorComboBox::setCurrentColor(QColor color)
     if (!color.isValid())
     {
         if (hasdef)
-            setCurrentIndex(0);
+            setCurrentIndex(oldindex = 0);
         return;
     }
 
     for (int ix = 0, siz = tosigned(basecolors.size()); ix != siz; ++ix)
     {
-        if (color.rgb() == basecolors[ix].second.rgb())
+        if (color.rgba() == basecolors[ix].second.rgba())
         {
-            setCurrentIndex(ix + (hasdef ? 1 : 0) + (listcustom ? 1 : 0));
+            oldindex = ix + (hasdef ? 1 : 0) + (listcustom ? 1 : 0);
+            setCurrentIndex(oldindex);
             return;
         }
     }
@@ -440,7 +441,8 @@ void ZColorComboBox::setCurrentColor(QColor color)
         return;
 
     ((ZColorListModel*)model())->setCustomColor(color);
-    setCurrentIndex(hasdef ? 1 : 0);
+    oldindex = hasdef ? 1 : 0;
+    setCurrentIndex(oldindex);
 }
 
 QColor ZColorComboBox::currentColor() const
@@ -511,8 +513,7 @@ void ZColorComboBox::paintEvent(QPaintEvent *e)
         painter.drawLine(clrect.left() + 1, clrect.bottom() + 1, clrect.right(), clrect.top() + 2);
     }
 
-    painter.setPen(palette().color(hasFocus() ? QPalette::Active : QPalette::Inactive, QPalette::Text));
-    //painter.setPen(Qt::black);
+    painter.setPen(palette().color(QPalette::ButtonText));
     painter.drawRect(clrect);
 
     if (opt.direction == Qt::RightToLeft)
@@ -529,7 +530,7 @@ void ZColorComboBox::paintEvent(QPaintEvent *e)
         //f.setPixelSize(11);
 
         painter.setFont(font());
-        s->drawItemText(&painter, r.adjusted(1, 0, -1, 0), s->visualAlignment(opt.direction, Qt::AlignLeft | Qt::AlignVCenter), opt.palette, opt.state & QStyle::State_Enabled, str);
+        s->drawItemText(&painter, r.adjusted(1, 0, -1, 0), s->visualAlignment(opt.direction, Qt::AlignLeft | Qt::AlignVCenter), opt.palette, opt.state & QStyle::State_Enabled, str, QPalette::ButtonText);
     }
 }
 

@@ -101,7 +101,6 @@ KanjiInfoForm::KanjiInfoForm(QWidget *parent) : base(parent), ui(new Ui::KanjiIn
     //ui->kanjiView->setMinimumHeight(ui->playbackLayout->sizeHint().width());
     ui->kanjiView->setMinimumHeight(restrictedWidgetSize(ui->infoText, 32));
 
-    //Settings::updatePalette(ui->infoText);
 
     QFont radf = Settings::radicalFont();
     radf.setPointSize(10);
@@ -439,7 +438,7 @@ void KanjiInfoForm::setKanji(Dictionary *d, int kindex)
 
     ui->kanjiView->setKanjiIndex(kindex);
     ui->infoText->setPlainText(QString());
-    ui->infoText->document()->setDefaultStyleSheet(QString("body { font-size: %1pt; color: %2; }").arg(Settings::scaled(10)).arg(Settings::textColor(this, ColorSettings::Text).name()));
+    ui->infoText->document()->setDefaultStyleSheet(QString("body { font-size: %1pt; color: %2; }").arg(Settings::scaled(10)).arg(Settings::textColor(ui->infoText, ColorSettings::Text).name()));
     ui->infoText->document()->setHtml(ZKanji::kanjiInfoText(d, kindex));
     ui->infoText->verticalScrollBar()->triggerAction(QScrollBar::SliderToMinimum);
 
@@ -648,8 +647,7 @@ bool KanjiInfoForm::event(QEvent *e)
         int oldpos = ui->infoText->verticalScrollBar()->value();
         ui->infoText->setPlainText(QString());
         ui->infoText->document()->setDefaultStyleSheet(QString());
-        Settings::updatePalette(ui->infoText);
-        ui->infoText->document()->setDefaultStyleSheet(QString("body { font-size: %1pt; color: %2; }").arg(Settings::scaled(10)).arg(Settings::textColor(this, ColorSettings::Text).name()));
+        ui->infoText->document()->setDefaultStyleSheet(QString("body { font-size: %1pt; color: %2; }").arg(Settings::scaled(10)).arg(Settings::textColor(ui->infoText, ColorSettings::Text).name()));
         ui->infoText->document()->setHtml(ZKanji::kanjiInfoText(dict, ui->kanjiView->kanjiIndex()));
         ui->infoText->verticalScrollBar()->setValue(oldpos);
     }
@@ -1170,9 +1168,8 @@ void KanjiInfoForm::scrollerClicked(int index)
 void KanjiInfoForm::settingsChanged()
 {
     ui->infoText->setPlainText(QString());
-    ui->infoText->document()->setDefaultStyleSheet(QString("body { font-size: %1pt; color: %2; }").arg(Settings::scaled(10)).arg(Settings::textColor(this, ColorSettings::Text).name()));
+    ui->infoText->document()->setDefaultStyleSheet(QString("body { font-size: %1pt; color: %2; }").arg(Settings::scaled(10)).arg(Settings::textColor(ui->infoText, ColorSettings::Text).name()));
     ui->infoText->verticalScrollBar()->triggerAction(QScrollBar::SliderToMinimum);
-    Settings::updatePalette(ui->infoText);
     ui->infoText->document()->setHtml(ZKanji::kanjiInfoText(dict, ui->kanjiView->kanjiIndex()));
 
     int kindex = ui->kanjiView->kanjiIndex();
@@ -1200,14 +1197,14 @@ void KanjiInfoForm::settingsChanged()
 
     QSize siz = ui->playButton->iconSize();
     
-    ui->loopButton->setIcon(loadColorIcon(":/repeatplaybtn.svg", qApp->palette().color(QPalette::Text), siz));
-    ui->playButton->setIcon(loadColorIcon(":/playbtn.svg", qApp->palette().color(QPalette::Text), siz));
-    ui->pauseButton->setIcon(loadColorIcon(":/playpausebtn.svg", qApp->palette().color(QPalette::Text), siz));
-    ui->stopButton->setIcon(loadColorIcon(":/playstopbtn.svg", qApp->palette().color(QPalette::Text), siz));
-    ui->rewindButton->setIcon(loadColorIcon(":/playfrwbtn.svg", qApp->palette().color(QPalette::Text), siz));
-    ui->backButton->setIcon(loadColorIcon(":/playsteprwbtn.svg", qApp->palette().color(QPalette::Text), siz));
-    ui->foreButton->setIcon(loadColorIcon(":/playstepfwdbtn.svg", qApp->palette().color(QPalette::Text), siz));
-    //ui->endButton->setIcon(loadColorIcon(":/playffwdbtn.svg", qApp->palette().color(QPalette::Text), siz));
+    ui->loopButton->setIcon(loadColorIcon(":/repeatplaybtn.svg", palette().color(QPalette::ButtonText), siz));
+    ui->playButton->setIcon(loadColorIcon(":/playbtn.svg", palette().color(QPalette::ButtonText), siz));
+    ui->pauseButton->setIcon(loadColorIcon(":/playpausebtn.svg", palette().color(QPalette::ButtonText), siz));
+    ui->stopButton->setIcon(loadColorIcon(":/playstopbtn.svg", palette().color(QPalette::ButtonText), siz));
+    ui->rewindButton->setIcon(loadColorIcon(":/playfrwbtn.svg", palette().color(QPalette::ButtonText), siz));
+    ui->backButton->setIcon(loadColorIcon(":/playsteprwbtn.svg", palette().color(QPalette::ButtonText), siz));
+    ui->foreButton->setIcon(loadColorIcon(":/playstepfwdbtn.svg", palette().color(QPalette::ButtonText), siz));
+    //ui->endButton->setIcon(loadColorIcon(":/playffwdbtn.svg", palette().color(QPalette::ButtonText), siz));
 }
 
 void KanjiInfoForm::dictionaryReset()
