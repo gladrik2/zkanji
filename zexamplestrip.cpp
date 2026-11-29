@@ -1092,7 +1092,7 @@ void ZExampleStrip::paintJapanese(QPainter *p, QFontMetrics &fm, int y)
         // bounding rectangle can cover neighbouring words.
         if (hovered != pos)
         {
-            p->setPen(wordpos == pos ? Settings::uiColor(ColorSettings::SentenceWord) : Settings::textColor(this, ColorSettings::Text));
+            p->setPen(wordpos == pos ? Settings::uiColor(ColorSettings::SentenceWord, Settings::textColor(this, ColorSettings::Bg), Settings::textColor(this, ColorSettings::Text)) : Settings::textColor(this, ColorSettings::Text));
             p->drawText(x, y, 1, 1, flags, str);
         }
         int w = fm.width(str);
@@ -1141,7 +1141,7 @@ void ZExampleStrip::paintJapanese(QPainter *p, QFontMetrics &fm, int y)
 
         QString str = sentence.japanese.toQString(sentence.words[hovered].pos, sentence.words[hovered].len);
 
-        p->setPen(wordpos == hovered ? Settings::uiColor(ColorSettings::SentenceWord) : Settings::textColor(this, ColorSettings::Text));
+        p->setPen(wordpos == hovered ? Settings::uiColor(ColorSettings::SentenceWord, Settings::textColor(this, ColorSettings::Bg), Settings::textColor(this, ColorSettings::Text)) : Settings::textColor(this, ColorSettings::Text));
         p->drawText(wordrect[hovered].left(), y, 1, 1, flags, str);
     }
 

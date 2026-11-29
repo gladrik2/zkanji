@@ -989,6 +989,15 @@ void ZKanjiDiagram::drawNumberRect(QPainter &p, int strokeix, bool numdraw)
     // [stroke position of next color, current color]
     // TODO: make these colors available in the settings.
     const std::pair<int, QColor> colors[] = { { 7, QColor(0, 64, 180) }, { 10, QColor(0, 140, 100) }, { 14, QColor(20, 190, 0) }, { 16, QColor(140, 170, 0) }, { 20, QColor(220, 150, 0) }, { 25, QColor(160, 80, 0) }, { 30, QColor(160, 0, 0) }, { 100, QColor(120, 0, 150) } };
+    const int last = sizeof(colors) / sizeof(*colors) - 1;
+    int colx = 0;
+    while (colx < last && strokeix > colors[colx].first)
+        ++colx;
+    const int prev = colx == 0 ? 0 : colors[colx - 1].first;
+    const double amount = double(colors[colx].first - strokeix) / (colors[colx].first - prev);
+    const QColor candidate = colx == last ? colors[last].second : mixColors(colors[colx].second, colors[colx + 1].second, amount);
+    const QColor ink = Settings::textColor(this, ColorSettings::Text);
+    const QColor badge = Settings::readableColor(candidate, Settings::textColor(this, ColorSettings::Bg), ink, 2.5);
 
     double pw = ZKanji::elements()->basePenWidth(std::min(image->width(), image->height()));
 
@@ -1012,14 +1021,7 @@ void ZKanjiDiagram::drawNumberRect(QPainter &p, int strokeix, bool numdraw)
 
     if (!numdraw)
     {
-        int colx = 0;
-        while (strokeix > colors[colx].first)
-            ++colx;
-
-        int prev = (colx == 0 ? 0 : colors[colx - 1].first);
-        QColor col = mixColors(colors[colx].second, colors[colx + 1].second, (double((colors[colx].first - prev) - (strokeix - prev)) / (colors[colx].first - prev)));
-
-        p.setBrush(col);
+        p.setBrush(badge);
 
         p.setPen(Qt::transparent);
         p.drawRoundedRect(r, pw / 2.8, pw / 2.8);
@@ -1056,7 +1058,7 @@ void ZKanjiDiagram::drawNumberRect(QPainter &p, int strokeix, bool numdraw)
 
     if (numdraw)
     {
-        p.setPen(Qt::white);
+        p.setPen(Settings::readableColor(ink, badge, palette().color(QPalette::HighlightedText)));
         p.setFont(f);
         drawTextBaseline(&p, 0, r.top() + r.height() * 0.9, true, r, QString::number(strokeix + 1));// , Qt::AlignHCenter | Qt::AlignVCenter);
     }

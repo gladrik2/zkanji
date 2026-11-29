@@ -27,6 +27,10 @@ debug:DEFINES += _DEBUG
 
 unix:CONFIG += link_pkgconfig
 unix:PKGCONFIG += xcb x11
+linux {
+    SOURCES += gtkpalette.cpp
+    HEADERS += gtkpalette.h
+}
 
 SOURCES += \
     Qxt/qxtglobal.cpp \

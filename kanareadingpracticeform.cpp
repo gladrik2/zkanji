@@ -97,7 +97,9 @@ KanaReadingPracticeForm::KanaReadingPracticeForm(QWidget *parent) : base(parent,
     //ui->status->addWidget(createStatusWidget(ui->status, -1, nullptr, tr("Mistakes:"), 0, wrongLabel = new QLabel(this), "0", 4));
     //wrongLabel->setAlignment(Qt::AlignRight | Qt::AlignVCenter);
 
-    ui->frame->setStyleSheet(QString("background: %1").arg(qApp->palette().color(QPalette::Active, QPalette::Base).name()));
+    ui->frame->setBackgroundRole(QPalette::Base);
+    ui->frame->setAutoFillBackground(true);
+    ui->frame->setStyleSheet(QStringLiteral("QLabel { color: palette(text); }"));
 
     connect(ui->abortButton, &QPushButton::clicked, this, &DialogWindow::closeAbort);
 
@@ -270,16 +272,16 @@ void KanaReadingPracticeForm::next()
     {
         stopTimer(false);
 
-        ui->resultLabel->setStyleSheet(QString());
+        Settings::setUiTextColor(ui->resultLabel);
         ui->status->setValue(1, "0");
         ui->status->setValue(2, QString::number(mistakes));
         //dueLabel->setText(0);
         //wrongLabel->setText(QString::number(mistakes));
 
         if (retries == 2)
-            ui->r1Label->setStyleSheet(QString("color: %1").arg(Settings::uiColor(ColorSettings::StudyWrong).name()));
+            Settings::setUiTextColor(ui->r1Label, ColorSettings::StudyWrong);
         else
-            ui->r1Label->setStyleSheet(QString());
+            Settings::setUiTextColor(ui->r1Label);
         setLabelText(pos, ui->mainLabel);
         setLabelText(pos - 1, ui->k1Label, ui->r1Label);
         setLabelText(pos - 2, ui->k2Label, ui->r2Label);
@@ -304,9 +306,9 @@ void KanaReadingPracticeForm::next()
     setTextLabels();
     
     if (retries == 2)
-        ui->r1Label->setStyleSheet(QString("color: %1").arg(Settings::uiColor(ColorSettings::StudyWrong).name()));
+        Settings::setUiTextColor(ui->r1Label, ColorSettings::StudyWrong);
     else
-        ui->r1Label->setStyleSheet(QString());
+        Settings::setUiTextColor(ui->r1Label);
 
     retries = 0;
 
@@ -350,7 +352,7 @@ void KanaReadingPracticeForm::answered(bool correct)
         {
             // Too many mistakes made in the same syllable.
             ui->resultLabel->setText(tr("Mistake"));
-            ui->resultLabel->setStyleSheet(QString("color: %1").arg(Settings::uiColor(ColorSettings::StudyWrong).name()));
+            Settings::setUiTextColor(ui->resultLabel, ColorSettings::StudyWrong);
             hideLabelAnimation();
 
             ++mistakes;
@@ -362,7 +364,7 @@ void KanaReadingPracticeForm::answered(bool correct)
         {
             // Just a mistake, start over entering the same text.
             ui->resultLabel->setText(tr("Try again"));
-            ui->resultLabel->setStyleSheet(QString("color: %1").arg(Settings::uiColor(ColorSettings::StudyWrong).name()));
+            Settings::setUiTextColor(ui->resultLabel, ColorSettings::StudyWrong);
             hideLabelAnimation();
 
             entered = QString();
@@ -379,7 +381,7 @@ void KanaReadingPracticeForm::answered(bool correct)
 
 
     ui->resultLabel->setText(tr("Correct"));
-    ui->resultLabel->setStyleSheet(QString("color: %1").arg(Settings::uiColor(ColorSettings::StudyCorrect).name()));
+    Settings::setUiTextColor(ui->resultLabel, ColorSettings::StudyCorrect);
     hideLabelAnimation();
 
     next();

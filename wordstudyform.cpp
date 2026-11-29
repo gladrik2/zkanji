@@ -95,13 +95,13 @@ bool ChoiceLabel::isActive()
 void ChoiceLabel::setActive(bool a)
 {
     active = a;
-    setStyleSheet(QString());
+    Settings::setUiTextColor(this);
 }
 
 void ChoiceLabel::enterEvent(QEvent *e)
 {
     if (active)
-        setStyleSheet(QStringLiteral("background-color: %1; color: %2").arg(palette().color(QPalette::Active, QPalette::Highlight).name()).arg(palette().color(QPalette::Active, QPalette::HighlightedText).name()));
+        setStyleSheet(QStringLiteral("background-color: palette(highlight); color: palette(highlighted-text)"));
     base::enterEvent(e);
 }
 
@@ -434,7 +434,8 @@ void WordStudyForm::exec(WordStudy *s)
     {
         ui->label->setText(tr("Choose the answer:"));
 
-        ui->choiceWidget->setStyleSheet(QString("background-color: %1").arg(palette().color(QPalette::Active, QPalette::Base).name()));
+        ui->choiceWidget->setBackgroundRole(QPalette::Base);
+        ui->choiceWidget->setAutoFillBackground(true);
         QVBoxLayout *vLayout = new QVBoxLayout(ui->choiceWidget);
         int avg = fontMetrics().averageCharWidth() * 0.8;
         vLayout->setContentsMargins(avg, avg, avg, avg);
@@ -651,7 +652,7 @@ void WordStudyForm::paintEvent(QPaintEvent *e)
     QPainter p(this);
 
     QColor c = newcard ? Settings::uiColor(ColorSettings::StudyNew) :  Settings::uiColor(ColorSettings::StudyWrong);
-    p.fillRect(rect(), mixColors(c, palette().color(QPalette::Background), 0.03));
+    p.fillRect(rect(), mixColors(c, palette().color(QPalette::Window), 0.03));
 
     p.setPen(QPen(c, 4));
     p.setBrush(Qt::transparent);
@@ -826,8 +827,7 @@ void WordStudyForm::answerEntered()
             }
             correct = entered == solution;
 
-            QColor c = correct ? Settings::uiColor(ColorSettings::StudyCorrect) : Settings::uiColor(ColorSettings::StudyWrong);
-            enterLabel->setStyleSheet(QStringLiteral("color: %1").arg(c.name())); // red(), 2, 16, QLatin1Char('0')).arg(c.green(), 2, 16, QLatin1Char('0')).arg(c.blue(), 2, 16, QLatin1Char('0')));
+            Settings::setUiTextColor(enterLabel, correct ? ColorSettings::StudyCorrect : ColorSettings::StudyWrong);
         }
         else
         {
@@ -835,7 +835,7 @@ void WordStudyForm::answerEntered()
             enterSpacer = ui->enteredSpacer3;
             enterWidget = ui->enteredWidget3;
 
-            enterLabel->setStyleSheet(QStringLiteral(""));
+            Settings::setUiTextColor(enterLabel);
         }
 
         ZLineEdit *edit;
@@ -856,24 +856,9 @@ void WordStudyForm::answerEntered()
 
         correct = wchoice == picked;
 
-        if (correct == 1)
-        {
-            QColor c = Settings::uiColor(ColorSettings::StudyCorrect);
-            ui->choiceWidget->layout()->itemAt(wchoice)->widget()->setStyleSheet(QStringLiteral("color: %1").arg(c.name()));
-        }
-        else if (correct == 0)
-        {
-            //QColor c = answercolor;
-            QColor c = Settings::uiColor(ColorSettings::StudyCorrect);
-            ui->choiceWidget->layout()->itemAt(wchoice)->widget()->setStyleSheet(QStringLiteral("color: %1").arg(c.name()));
-            if (picked != -1)
-            {
-                QFont tmpfont = ui->choiceWidget->layout()->itemAt(picked)->widget()->font();
-                c = Settings::uiColor(ColorSettings::StudyWrong);
-                ui->choiceWidget->layout()->itemAt(picked)->widget()->setStyleSheet(QStringLiteral("color: %1").arg(c.name()));
-                ui->choiceWidget->layout()->itemAt(picked)->widget()->setFont(tmpfont);
-            }
-        }
+        Settings::setUiTextColor(ui->choiceWidget->layout()->itemAt(wchoice)->widget(), ColorSettings::StudyCorrect);
+        if (!correct && picked != -1)
+            Settings::setUiTextColor(ui->choiceWidget->layout()->itemAt(picked)->widget(), ColorSettings::StudyWrong);
         picked = -1;
     }
 
@@ -884,33 +869,31 @@ void WordStudyForm::answerEntered()
 
     if (correct == 0)
     {
-        QColor c = Settings::uiColor(ColorSettings::StudyWrong);
         if ((wquestion & (int)WordPartBits::Kanji) != 0)
         {
-            ui->kanjiLabel->setStyleSheet(QStringLiteral("color: %1").arg(c.name())); //red(), 2, 16, QLatin1Char('0')).arg(c.green(), 2, 16, QLatin1Char('0')).arg(c.blue(), 2, 16, QLatin1Char('0')));
+            Settings::setUiTextColor(ui->kanjiLabel, ColorSettings::StudyWrong);
             ui->kanjiLabel->setFont(kanafont);
         }
         if ((wquestion & (int)WordPartBits::Kana) != 0)
         {
-            ui->kanaLabel->setStyleSheet(QStringLiteral("color: %1").arg(c.name())); //red(), 2, 16, QLatin1Char('0')).arg(c.green(), 2, 16, QLatin1Char('0')).arg(c.blue(), 2, 16, QLatin1Char('0')));
+            Settings::setUiTextColor(ui->kanaLabel, ColorSettings::StudyWrong);
             ui->kanaLabel->setFont(kanafont);
         }
         if ((wquestion & (int)WordPartBits::Definition) != 0)
         {
-            ui->meaningLabel->setStyleSheet(QStringLiteral("color: %1").arg(c.name())); //red(), 2, 16, QLatin1Char('0')).arg(c.green(), 2, 16, QLatin1Char('0')).arg(c.blue(), 2, 16, QLatin1Char('0')));
+            Settings::setUiTextColor(ui->meaningLabel, ColorSettings::StudyWrong);
             ui->meaningLabel->setFont(deffont);
             ui->meaningLabel->updated();
         }
     }
     else if (correct == 1)
     {
-        QColor c = Settings::uiColor(ColorSettings::StudyCorrect);
         if ((wquestion & (int)WordPartBits::Kanji) != 0)
-            ui->kanjiLabel->setStyleSheet(QStringLiteral("color: %1").arg(c.name())); //red(), 2, 16, QLatin1Char('0')).arg(c.green(), 2, 16, QLatin1Char('0')).arg(c.blue(), 2, 16, QLatin1Char('0')));
+            Settings::setUiTextColor(ui->kanjiLabel, ColorSettings::StudyCorrect);
         if ((wquestion & (int)WordPartBits::Kana) != 0)
-            ui->kanaLabel->setStyleSheet(QStringLiteral("color: %1").arg(c.name())); //red(), 2, 16, QLatin1Char('0')).arg(c.green(), 2, 16, QLatin1Char('0')).arg(c.blue(), 2, 16, QLatin1Char('0')));
+            Settings::setUiTextColor(ui->kanaLabel, ColorSettings::StudyCorrect);
         if ((wquestion & (int)WordPartBits::Definition) != 0)
-            ui->meaningLabel->setStyleSheet(QStringLiteral("color: %1").arg(c.name())); //red(), 2, 16, QLatin1Char('0')).arg(c.green(), 2, 16, QLatin1Char('0')).arg(c.blue(), 2, 16, QLatin1Char('0')));
+            Settings::setUiTextColor(ui->meaningLabel, ColorSettings::StudyCorrect);
     }
 
     if (deck)
@@ -1119,9 +1102,9 @@ bool WordStudyForm::showNext()
     QFont kanafont = ui->kanjiLabel->font();
     kanafont.setFamily(Settings::fonts.kana);
 
-    ui->kanjiLabel->setStyleSheet(QString());
-    ui->kanaLabel->setStyleSheet(QString());
-    ui->meaningLabel->setStyleSheet(QString());
+    Settings::setUiTextColor(ui->kanjiLabel);
+    Settings::setUiTextColor(ui->kanaLabel);
+    Settings::setUiTextColor(ui->meaningLabel);
     ui->meaningLabel->setFont(deffont);
     ui->meaningLabel->updated();
 
@@ -1280,7 +1263,7 @@ bool WordStudyForm::showNext()
                         str += tr(" / ");
                     str += dictionary()->displayedStudyDefinition(choices[ix]);
                 }
-                ((QLabel*)((QVBoxLayout*)ui->choiceWidget->layout())->itemAt(ix)->widget())->setStyleSheet(QString());
+                Settings::setUiTextColor(ui->choiceWidget->layout()->itemAt(ix)->widget());
                 ((QLabel*)((QVBoxLayout*)ui->choiceWidget->layout())->itemAt(ix)->widget())->setFont(tmpfont);
                 ((QLabel*)((QVBoxLayout*)ui->choiceWidget->layout())->itemAt(ix)->widget())->setText(tr("   %1)  %2").arg(ix + 1).arg(str));
 
@@ -1368,8 +1351,7 @@ void WordStudyForm::updateDeckLabels()
     if (newcard || failedcard)
     {
         ui->statusLabel->setText(newcard ? tr("New") : tr("Retry"));
-        QColor c = newcard ? Settings::uiColor(ColorSettings::StudyNew) : Settings::uiColor(ColorSettings::StudyWrong);
-        ui->statusLabel->setStyleSheet(QStringLiteral("color: %1").arg(c.name())); // red(), 2, 16, QLatin1Char('0')).arg(c.green(), 2, 16, QLatin1Char('0')).arg(c.blue(), 2, 16, QLatin1Char('0')));
+        Settings::setUiTextColor(ui->statusLabel, newcard ? ColorSettings::StudyNew : ColorSettings::StudyWrong);
 
         ui->statusLabel->show();
     }
@@ -1396,8 +1378,7 @@ void WordStudyForm::updateStudyLabels()
     if (newcard || failedcard)
     {
         ui->statusLabel->setText(newcard ? tr("New") : tr("Retry"));
-        QColor c = newcard ? Settings::uiColor(ColorSettings::StudyNew) : Settings::uiColor(ColorSettings::StudyWrong);
-        ui->statusLabel->setStyleSheet(QStringLiteral("color: %1").arg(c.name()));
+        Settings::setUiTextColor(ui->statusLabel, newcard ? ColorSettings::StudyNew : ColorSettings::StudyWrong);
         ui->statusLabel->show();
     }
     else

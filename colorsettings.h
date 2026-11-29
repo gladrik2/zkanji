@@ -12,7 +12,12 @@
 
 struct ColorSettings
 {
-    enum SystemColorTypes { Bg, Text, SelBg, SelText, ScrollBg, ScrollHandle };
+    enum class Scheme { System, Light, Dark, Custom };
+    enum SystemColorTypes { Bg, Text, SelBg, SelText, ScrollBg, ScrollHandle, SystemColorCount };
+
+    Scheme scheme = Scheme::System;
+    QPalette customBase;
+    bool hasCustomBase = false;
 
     bool useinactive = true;
 
@@ -35,8 +40,7 @@ struct ColorSettings
         Fields, Dialects, KanaOnly, SentenceWord, KanjiTestPos,
         Oku, N5, N4, N3, N2, N1, KanjiNoWords,
         KanjiUnsorted, KanjiNoTranslation, KataBg, HiraBg,
-        SimilarText, /*SimilarBg, PartsBg, PartOfBg,*/
-        StrokeDot, KanjiExBg, Stat1, Stat2, Stat3
+        SimilarText, StrokeDot, KanjiExBg, Stat1, Stat2, Stat3, UIColorCount
     };
 
     QColor grid;
@@ -69,9 +73,6 @@ struct ColorSettings
     QColor hirabg;
 
     QColor similartext;
-    //QColor similarbg;
-    //QColor partsbg;
-    //QColor partofbg;
     QColor strokedot;
     QColor kanjiexbg;
 
@@ -90,32 +91,32 @@ namespace Settings
 {
     extern ColorSettings colors;
 
-    // Returns the color selected in the settings for elements with active/inactive state,
-    // like the text and backgrounds.
+    QColor ColorSettings::*systemColorMember(ColorSettings::SystemColorTypes type, bool active);
+    QColor ColorSettings::*uiColorMember(ColorSettings::UIColorTypes type);
+
+    bool isLightPalette(const QPalette &palette);
+    QPalette builtInPalette(bool light);
+    QPalette customPalette(const QPalette &system, const ColorSettings &custom);
+    QColor defaultTextColor(const QPalette &palette, QPalette::ColorGroup group, ColorSettings::SystemColorTypes type);
+
+    // Returns a foreground with at least the requested contrast where possible.
+    QColor readableColor(QColor foreground, QColor background, QColor preferred, double contrast = 4.5);
+
+    // Looks up colors for custom drawing using the effective widget or application palette.
     QColor textColor(const QPalette &pal, bool active, ColorSettings::SystemColorTypes type);
-
-    // Returns the color selected in the settings for elements with active/inactive state,
-    // like the text and backgrounds, using the application palette.
     QColor textColor(bool active, ColorSettings::SystemColorTypes type);
-
-    // Returns the color selected in the settings for elements with active/inactive state,
-    // like the text and backgrounds, using the application palette. Whether the displayed
-    // state is active or inactive depends on the passed widget.
     QColor textColor(QWidget *w, ColorSettings::SystemColorTypes type);
-
-    // Returns the color selected in the settings for elements with active/inactive state,
-    // like the text and backgrounds, using the application palette for active widgets.
     QColor textColor(ColorSettings::SystemColorTypes type);
 
-    // Returns the color selected in the settings for a UI element. If the user did not set a
-    // color for something, the default color matching the current color theme is returned.
+    // The contextual overload adjusts default foregrounds for the surface they are drawn on.
     QColor uiColor(ColorSettings::UIColorTypes type);
+    QColor uiColor(ColorSettings::UIColorTypes type, QColor background, QColor foreground);
+    // Applies a semantic text color to a label and refreshes it when settings change.
+    // Calling without a role clears the color.
+    void setUiTextColor(QWidget *widget, ColorSettings::UIColorTypes type = ColorSettings::UIColorCount);
 
-    // Returns the default color for a UI element under the current color theme.
-    QColor defUiColor(ColorSettings::UIColorTypes type);
-
-    // Changes the palette of the widget to make the text and background fit the settings.
-    void updatePalette(QWidget *w);
+    QColor defUiColor(ColorSettings::UIColorTypes type, const QPalette &palette);
+    bool colorOkurigana();
 }
 
 #endif // COLORSETTINGS_H

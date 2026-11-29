@@ -39,6 +39,7 @@ public slots:
     void on_revealButton_clicked();
 
     void settingsChanged();
+    void updateKanaColor();
 protected:
     virtual bool event(QEvent *e) override;
     virtual bool eventFilter(QObject *o, QEvent *e) override;

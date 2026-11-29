@@ -1728,7 +1728,8 @@ void DictionaryListDelegate::paint(QPainter *painter, const QStyleOptionViewItem
 
     painter->setClipRect(option.rect);
 
-    QPalette::ColorGroup colorgrp = (index.isValid() && !index.flags().testFlag(Qt::ItemIsEnabled)) ? QPalette::Disabled : !owner()->isActiveWindow()/*(option.state & QStyle::State_Active)*/ ? QPalette::Inactive : QPalette::Active;
+    QPalette::ColorGroup colorgrp = !owner()->isEnabled() || (index.isValid() && !index.flags().testFlag(Qt::ItemIsEnabled))
+        ? QPalette::Disabled : owner()->isActiveWindow() ? QPalette::Active : QPalette::Inactive;
     
     int coltype = index.data((int)DictColumnRoles::Type).toInt();
     int defix = index.data((int)DictRowRoles::DefIndex).toInt();
@@ -1740,15 +1741,6 @@ void DictionaryListDelegate::paint(QPainter *painter, const QStyleOptionViewItem
     bool current = index.isValid() ? owner()->currentRow() == index.row() : false;
     // This row is selected in the view.
     bool selected = /*owner()->selectionType() == ListSelectionType::Single ? current : */owner()->rowSelected(index.row());
-
-    //QColor gridColor;
-    //if (Settings::colors.grid.isValid())
-    //    gridColor = Settings::colors.grid;
-    //else
-    //{
-    //    int gridHint = qApp->style()->styleHint(QStyle::SH_Table_GridLineColor, &option, (QWidget*)option.styleObject);
-    //    gridColor = static_cast<QRgb>(gridHint);
-    //}
 
     QColor gridColor = Settings::uiColor(ColorSettings::Grid);
 
@@ -1768,6 +1760,8 @@ void DictionaryListDelegate::paint(QPainter *painter, const QStyleOptionViewItem
         bgcol = colorFromBase(basecol, bgcol, cellcol);
     else if (inf != 0)
         bgcol = colorFromBase(basecol, bgcol, Settings::uiColor(ColorSettings::Inf));
+    if (celltextcol.isValid() || bgcol != (selected ? selbasecol : basecol))
+        textcol = Settings::readableColor(textcol, bgcol, selected ? seltextcol : basetextcol);
     painter->setBrush(bgcol);
 
     if (bgcol != basecol)
@@ -1822,19 +1816,19 @@ void DictionaryListDelegate::paint(QPainter *painter, const QStyleOptionViewItem
                     switch (c->jlptn)
                     {
                     case 1:
-                        painter->setPen(Settings::uiColor(ColorSettings::N1));
+                        painter->setPen(Settings::uiColor(ColorSettings::N1, bgcol, textcol));
                         break;
                     case 2:
-                        painter->setPen(Settings::uiColor(ColorSettings::N2));
+                        painter->setPen(Settings::uiColor(ColorSettings::N2, bgcol, textcol));
                         break;
                     case 3:
-                        painter->setPen(Settings::uiColor(ColorSettings::N3));
+                        painter->setPen(Settings::uiColor(ColorSettings::N3, bgcol, textcol));
                         break;
                     case 4:
-                        painter->setPen(Settings::uiColor(ColorSettings::N4));
+                        painter->setPen(Settings::uiColor(ColorSettings::N4, bgcol, textcol));
                         break;
                     case 5:
-                        painter->setPen(Settings::uiColor(ColorSettings::N5));
+                        painter->setPen(Settings::uiColor(ColorSettings::N5, bgcol, textcol));
                         break;
                     }
                 }
@@ -1877,14 +1871,11 @@ void DictionaryListDelegate::paint(QPainter *painter, const QStyleOptionViewItem
         if (defix > 0)
         {
             // Aiming for light gray text color when drawing rows of other definitions.
-            painter->setPen(mixColors(bgcol, textcol, 0.75));
+            painter->setPen(Settings::readableColor(mixColors(bgcol, textcol, 0.6), bgcol, textcol));
         }
         else if (!selected && !e->defs.empty() && (e->defs[0].attrib.notes & (1 << (int)WordNotes::KanaOnly)) != 0)
         {
-            if (Settings::colors.kanaonly.isValid())
-                painter->setPen(Settings::colors.kanaonly);
-            else
-                painter->setPen(Settings::uiColor(ColorSettings::KanaOnly));
+            painter->setPen(Settings::uiColor(ColorSettings::KanaOnly, bgcol, textcol));
         }
         else
             painter->setPen(textcol);
@@ -1906,7 +1897,7 @@ void DictionaryListDelegate::paint(QPainter *painter, const QStyleOptionViewItem
         if (defix > 0)
         {
             // Aiming for light gray text color when drawing rows of other definitions.
-            painter->setPen(mixColors(bgcol, textcol, 0.75));
+            painter->setPen(Settings::readableColor(mixColors(bgcol, textcol, 0.6), bgcol, textcol));
         }
         else
             painter->setPen(textcol);
@@ -2020,6 +2011,8 @@ void DictionaryListDelegate::setGroupDisplay(bool val)
 
 void DictionaryListDelegate::paintDefinition(QPainter *painter, QColor textcolor, QRect r, int y, WordEntry *e, std::vector<InfTypes> *inf, int defix, bool selected) const
 {
+    const QColor background = painter->brush().color();
+
     // Painting word definition is done in several steps.
     // First the word's global information is painted with the small font, followed by the
     // definitions. Each definition starts with the definition number in small font (but
@@ -2081,19 +2074,19 @@ void DictionaryListDelegate::paintDefinition(QPainter *painter, QColor textcolor
                 switch (c->jlptn)
                 {
                 case 1:
-                    painter->setPen(Settings::uiColor(ColorSettings::N1));
+                    painter->setPen(Settings::uiColor(ColorSettings::N1, background, textcolor));
                     break;
                 case 2:
-                    painter->setPen(Settings::uiColor(ColorSettings::N2));
+                    painter->setPen(Settings::uiColor(ColorSettings::N2, background, textcolor));
                     break;
                 case 3:
-                    painter->setPen(Settings::uiColor(ColorSettings::N3));
+                    painter->setPen(Settings::uiColor(ColorSettings::N3, background, textcolor));
                     break;
                 case 4:
-                    painter->setPen(Settings::uiColor(ColorSettings::N4));
+                    painter->setPen(Settings::uiColor(ColorSettings::N4, background, textcolor));
                     break;
                 case 5:
-                    painter->setPen(Settings::uiColor(ColorSettings::N5));
+                    painter->setPen(Settings::uiColor(ColorSettings::N5, background, textcolor));
                     break;
                 }
             }
@@ -2115,7 +2108,7 @@ void DictionaryListDelegate::paintDefinition(QPainter *painter, QColor textcolor
     {
         painter->setFont(fs);
         if (!selected)
-            painter->setPen(Settings::uiColor(ColorSettings::Attrib));
+            painter->setPen(Settings::uiColor(ColorSettings::Attrib, background, textcolor));
 
         drawTextBaseline(painter, r.left(), y, false, r, str);
         //painter->drawText(r.left(), y, str);
@@ -2161,7 +2154,7 @@ void DictionaryListDelegate::paintDefinition(QPainter *painter, QColor textcolor
         {
             str = Strings::wordTypesText(def.attrib.types) + " ";
             if (!selected)
-                painter->setPen(Settings::uiColor(ColorSettings::Types));
+                painter->setPen(Settings::uiColor(ColorSettings::Types, background, textcolor));
 
             drawTextBaseline(painter, r.left(), y, false, r, str);
             //painter->drawText(r.left(), y, str);
@@ -2175,7 +2168,7 @@ void DictionaryListDelegate::paintDefinition(QPainter *painter, QColor textcolor
             str = Strings::wordNotesText(def.attrib.notes) + " ";
 
             if (!selected)
-                painter->setPen(Settings::uiColor(ColorSettings::Notes));
+                painter->setPen(Settings::uiColor(ColorSettings::Notes, background, textcolor));
 
             drawTextBaseline(painter, r.left(), y, false, r, str);
             //painter->drawText(r.left(), y, str);
@@ -2203,7 +2196,7 @@ void DictionaryListDelegate::paintDefinition(QPainter *painter, QColor textcolor
             str = Strings::wordFieldsText(def.attrib.fields) + " ";
 
             if (!selected)
-                painter->setPen(Settings::uiColor(ColorSettings::Fields));
+                painter->setPen(Settings::uiColor(ColorSettings::Fields, background, textcolor));
 
             drawTextBaseline(painter, r.left(), y, false, r, str);
             //painter->drawText(r.left(), y, str);
@@ -2215,7 +2208,7 @@ void DictionaryListDelegate::paintDefinition(QPainter *painter, QColor textcolor
             str = Strings::wordDialectsText(def.attrib.dialects) + " ";
 
             if (!selected)
-                painter->setPen(Settings::uiColor(ColorSettings::Dialects));
+                painter->setPen(Settings::uiColor(ColorSettings::Dialects, background, textcolor));
 
             drawTextBaseline(painter, r.left(), y, false, r, str);
             //painter->drawText(r.left(), y, str);

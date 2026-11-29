@@ -494,7 +494,8 @@ QVariant TestWordsItemModel::data(const QModelIndex &index, int role) const
     if (!index.isValid() || (role != (int)CellRoles::CellColor) || !items[list[row]].excluded)
         return base::data(index, role);
 
-    return mixColors(QColor(160, 160, 160), Settings::textColor((QWidget*)parent(), ColorSettings::Bg), 0.2);
+    auto *view = static_cast<QWidget *>(parent());
+    return mixColors(view->palette().color(QPalette::Disabled, QPalette::Text), Settings::textColor(view, ColorSettings::Bg), 0.2);
 }
 
 Qt::ItemFlags TestWordsItemModel::flags(const QModelIndex &index) const

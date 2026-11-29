@@ -749,12 +749,19 @@ public:
 
 int main(int argc, char **argv)
 {
+    // Zkanji uses an application stylesheet for geometry. Allow palette changes
+    // to propagate through those styled widgets as well as unstyled ones.
+    QCoreApplication::setAttribute(Qt::AA_UseStyleSheetPropagationInWidgetStyles);
 #ifdef _DEBUG
     ZApplication a(argc, argv);
 #else
     QApplication a(argc, argv);
     //QCoreApplication::addLibraryPath(QCoreApplication::applicationDirPath() + "/qt5_plugins");
 #endif
+
+    // Some Qt platform themes initialize via queued calls. Let them establish
+    // the desktop palette before loading a saved application palette override.
+    QCoreApplication::sendPostedEvents(nullptr, QEvent::MetaCall);
 
     QStringList args = a.arguments();
 

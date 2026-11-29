@@ -3321,14 +3321,50 @@
               <property name="bottomMargin">
                <number>0</number>
               </property>
-              <item row="1" column="0">
+              <item row="0" column="0">
+               <widget class="QLabel" name="colorSchemeLabel">
+                <property name="text">
+                 <string>Color scheme:</string>
+                </property>
+                <property name="buddy">
+                 <cstring>colorSchemeBox</cstring>
+                </property>
+               </widget>
+              </item>
+              <item row="0" column="1">
+               <widget class="QComboBox" name="colorSchemeBox">
+                <item><property name="text"><string>System</string></property></item>
+                <item><property name="text"><string>Light</string></property></item>
+                <item><property name="text"><string>Dark</string></property></item>
+                <item><property name="text"><string>Custom</string></property></item>
+               </widget>
+              </item>
+              <item row="1" column="0" colspan="2">
+               <layout class="QHBoxLayout" name="customColorActions">
+                <item>
+                 <widget class="QPushButton" name="copySystemColorsButton">
+                  <property name="text">
+                   <string>Copy system colors</string>
+                  </property>
+                 </widget>
+                </item>
+                <item>
+                 <widget class="QPushButton" name="resetCustomColorsButton">
+                  <property name="text">
+                   <string>Reset custom colors</string>
+                  </property>
+                 </widget>
+                </item>
+               </layout>
+              </item>
+              <item row="3" column="0">
                <widget class="QLabel" name="label_59">
                 <property name="text">
                  <string>Widget background:</string>
                 </property>
                </widget>
               </item>
-              <item row="1" column="1">
+              <item row="3" column="1">
                <widget class="ZColorComboBox" name="colBgCBox">
                 <property name="sizePolicy">
                  <sizepolicy hsizetype="Fixed" vsizetype="Fixed">
@@ -3338,14 +3374,14 @@
                 </property>
                </widget>
               </item>
-              <item row="2" column="0">
+              <item row="4" column="0">
                <widget class="QLabel" name="label_118">
                 <property name="text">
                  <string>Inactive background:</string>
                 </property>
                </widget>
               </item>
-              <item row="2" column="1">
+              <item row="4" column="1">
                <widget class="ZColorComboBox" name="coliBgCBox">
                 <property name="sizePolicy">
                  <sizepolicy hsizetype="Fixed" vsizetype="Fixed">
@@ -3355,14 +3391,14 @@
                 </property>
                </widget>
               </item>
-              <item row="3" column="0">
+              <item row="5" column="0">
                <widget class="QLabel" name="label_72">
                 <property name="text">
                  <string>Text:</string>
                 </property>
                </widget>
               </item>
-              <item row="3" column="1">
+              <item row="5" column="1">
                <widget class="ZColorComboBox" name="colTextCBox">
                 <property name="sizePolicy">
                  <sizepolicy hsizetype="Fixed" vsizetype="Fixed">
@@ -3372,14 +3408,14 @@
                 </property>
                </widget>
               </item>
-              <item row="4" column="0">
+              <item row="6" column="0">
                <widget class="QLabel" name="label_120">
                 <property name="text">
                  <string>Inactive text:</string>
                 </property>
                </widget>
               </item>
-              <item row="4" column="1">
+              <item row="6" column="1">
                <widget class="ZColorComboBox" name="coliTextCBox">
                 <property name="sizePolicy">
                  <sizepolicy hsizetype="Fixed" vsizetype="Fixed">
@@ -3389,14 +3425,14 @@
                 </property>
                </widget>
               </item>
-              <item row="5" column="0">
+              <item row="7" column="0">
                <widget class="QLabel" name="label_99">
                 <property name="text">
                  <string>Selection background:</string>
                 </property>
                </widget>
               </item>
-              <item row="5" column="1">
+              <item row="7" column="1">
                <widget class="ZColorComboBox" name="colSelBgCBox">
                 <property name="sizePolicy">
                  <sizepolicy hsizetype="Fixed" vsizetype="Fixed">
@@ -3406,14 +3442,14 @@
                 </property>
                </widget>
               </item>
-              <item row="6" column="0">
+              <item row="8" column="0">
                <widget class="QLabel" name="label_121">
                 <property name="text">
                  <string>Inactive selection background:</string>
                 </property>
                </widget>
               </item>
-              <item row="6" column="1">
+              <item row="8" column="1">
                <widget class="ZColorComboBox" name="coliSelBgCBox">
                 <property name="sizePolicy">
                  <sizepolicy hsizetype="Fixed" vsizetype="Fixed">
@@ -3423,14 +3459,14 @@
                 </property>
                </widget>
               </item>
-              <item row="7" column="0">
+              <item row="9" column="0">
                <widget class="QLabel" name="label_117">
                 <property name="text">
                  <string>Selection text:</string>
                 </property>
                </widget>
               </item>
-              <item row="7" column="1">
+              <item row="9" column="1">
                <widget class="ZColorComboBox" name="colSelTextCBox">
                 <property name="sizePolicy">
                  <sizepolicy hsizetype="Fixed" vsizetype="Fixed">
@@ -3440,14 +3476,14 @@
                 </property>
                </widget>
               </item>
-              <item row="8" column="0">
+              <item row="10" column="0">
                <widget class="QLabel" name="label_122">
                 <property name="text">
                  <string>Inactive selection text:</string>
                 </property>
                </widget>
               </item>
-              <item row="8" column="1">
+              <item row="10" column="1">
                <widget class="ZColorComboBox" name="coliSelTextCBox">
                 <property name="sizePolicy">
                  <sizepolicy hsizetype="Fixed" vsizetype="Fixed">
@@ -3457,7 +3493,7 @@
                 </property>
                </widget>
               </item>
-              <item row="9" column="1">
+              <item row="11" column="1">
                <spacer name="verticalSpacer_33">
                 <property name="orientation">
                  <enum>Qt::Vertical</enum>
@@ -3473,14 +3509,14 @@
                 </property>
                </spacer>
               </item>
-              <item row="10" column="0">
+              <item row="12" column="0">
                <widget class="QLabel" name="label_60">
                 <property name="text">
                  <string>Grid color:</string>
                 </property>
                </widget>
               </item>
-              <item row="10" column="1">
+              <item row="12" column="1">
                <widget class="ZColorComboBox" name="colGridCBox">
                 <property name="sizePolicy">
                  <sizepolicy hsizetype="Fixed" vsizetype="Fixed">
@@ -3490,7 +3526,7 @@
                 </property>
                </widget>
               </item>
-              <item row="11" column="1">
+              <item row="13" column="1">
                <spacer name="verticalSpacer_34">
                 <property name="orientation">
                  <enum>Qt::Vertical</enum>
@@ -3506,14 +3542,14 @@
                 </property>
                </spacer>
               </item>
-              <item row="12" column="0">
+              <item row="14" column="0">
                <widget class="QLabel" name="label_143">
                 <property name="text">
                  <string>Small scrollbar background:</string>
                 </property>
                </widget>
               </item>
-              <item row="12" column="1">
+              <item row="14" column="1">
                <widget class="ZColorComboBox" name="colScrollBgCBox">
                 <property name="sizePolicy">
                  <sizepolicy hsizetype="Fixed" vsizetype="Fixed">
@@ -3523,14 +3559,14 @@
                 </property>
                </widget>
               </item>
-              <item row="13" column="0">
+              <item row="15" column="0">
                <widget class="QLabel" name="label_145">
                 <property name="text">
                  <string>Inactive small scrollbar bg.:</string>
                 </property>
                </widget>
               </item>
-              <item row="13" column="1">
+              <item row="15" column="1">
                <widget class="ZColorComboBox" name="coliScrollBgCBox">
                 <property name="sizePolicy">
                  <sizepolicy hsizetype="Fixed" vsizetype="Fixed">
@@ -3540,14 +3576,14 @@
                 </property>
                </widget>
               </item>
-              <item row="14" column="0">
+              <item row="16" column="0">
                <widget class="QLabel" name="label_144">
                 <property name="text">
                  <string>Small scrollbar handle:</string>
                 </property>
                </widget>
               </item>
-              <item row="14" column="1">
+              <item row="16" column="1">
                <widget class="ZColorComboBox" name="colScrollCBox">
                 <property name="sizePolicy">
                  <sizepolicy hsizetype="Fixed" vsizetype="Fixed">
@@ -3557,14 +3593,14 @@
                 </property>
                </widget>
               </item>
-              <item row="15" column="0">
+              <item row="17" column="0">
                <widget class="QLabel" name="label_146">
                 <property name="text">
                  <string>Inactive small scrollbar handle:</string>
                 </property>
                </widget>
               </item>
-              <item row="15" column="1">
+              <item row="17" column="1">
                <widget class="ZColorComboBox" name="coliScrollCBox">
                 <property name="sizePolicy">
                  <sizepolicy hsizetype="Fixed" vsizetype="Fixed">
@@ -3574,14 +3610,14 @@
                 </property>
                </widget>
               </item>
-              <item row="0" column="0">
+              <item row="2" column="0">
                <widget class="QLabel" name="label_115">
                 <property name="text">
-                 <string>Colors:</string>
+                 <string>Custom colors:</string>
                 </property>
                </widget>
               </item>
-              <item row="0" column="1">
+              <item row="2" column="1">
                <widget class="QCheckBox" name="useInactiveBox">
                 <property name="toolTip">
                  <string>Allows displaying colors separately for inactive windows or widgets. Might not work reliably</string>
@@ -5898,6 +5934,9 @@
   <tabstop>kanjiFontCBox</tabstop>
   <tabstop>kanjiAliasBox</tabstop>
   <tabstop>kanjiSizeCBox</tabstop>
+  <tabstop>colorSchemeBox</tabstop>
+  <tabstop>copySystemColorsButton</tabstop>
+  <tabstop>resetCustomColorsButton</tabstop>
   <tabstop>useInactiveBox</tabstop>
   <tabstop>colBgCBox</tabstop>
   <tabstop>coliBgCBox</tabstop>
