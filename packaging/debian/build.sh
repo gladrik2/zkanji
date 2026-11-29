@@ -8,9 +8,13 @@ work_dir=$(mktemp -d)
 trap 'rm -rf "$work_dir"' EXIT
 
 architecture=$(dpkg --print-architecture)
-commit_count=$(git -C "$source_dir" rev-list --count HEAD)
-commit=$(git -C "$source_dir" rev-parse --short=12 HEAD)
-version="0.1.0~beta+git${commit_count}.${commit}"
+version=${2:-}
+if [[ -z "$version" ]]; then
+    commit_count=$(git -C "$source_dir" rev-list --count HEAD)
+    commit=$(git -C "$source_dir" rev-parse --short=12 HEAD)
+    version="0.1.0~beta+git${commit_count}.${commit}"
+fi
+dpkg --validate-version "$version"
 
 cd "$work_dir"
 
@@ -76,6 +80,6 @@ Description: Japanese dictionary and study application
 EOF
 
 mkdir -p "$output_dir"
-package="$output_dir/zkanji_${version}_${architecture}.deb"
+package="$output_dir/zkanji_${version#*:}_${architecture}.deb"
 dpkg-deb --root-owner-group --build "$package_dir" "$package"
 dpkg-deb --info "$package"
