@@ -28,6 +28,16 @@ debug:DEFINES += _DEBUG
 unix:CONFIG += link_pkgconfig
 unix:PKGCONFIG += xcb x11
 
+msvc {
+    !isEmpty(ZLIB_ROOT) {
+        INCLUDEPATH += $$ZLIB_ROOT/include
+        LIBS += -L$$ZLIB_ROOT/lib
+    }
+    LIBS += -lzlib
+} else {
+    LIBS += -lz
+}
+
 SOURCES += \
     Qxt/qxtglobal.cpp \
     Qxt/qxtglobalshortcut.cpp \
@@ -41,6 +51,7 @@ SOURCES += \
     dictionaryimportform.cpp \
     dictionarystatsform.cpp \
     dictionarytextform.cpp \
+    dictionaryupdater.cpp \
     dictionarywidget.cpp \
     examplewidget.cpp \
     filterlistform.cpp \
@@ -165,6 +176,7 @@ HEADERS += \
     dictionarysettings.h \
     dictionarystatsform.h \
     dictionarytextform.h \
+    dictionaryupdater.h \
     dictionarywidget.h \
     examplewidget.h \
     fastarray.h \

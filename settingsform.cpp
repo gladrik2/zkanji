@@ -28,6 +28,7 @@
 #include "kanjisettings.h"
 #include "studysettings.h"
 #include "datasettings.h"
+#include "dictionaryupdater.h"
 #include "globalui.h"
 #include "kanji.h"
 #include "ranges.h"
@@ -297,6 +298,16 @@ SettingsForm::SettingsForm(QWidget *parent) : base(parent), ui(new Ui::SettingsF
 {
     ui->setupUi(this);
 
+    auto *updater = DictionaryUpdater::instance();
+    connect(updater, &DictionaryUpdater::changed, this, &SettingsForm::refreshDictionaryUpdates);
+    connect(ui->dictionaryUpdateCheckButton, &QPushButton::clicked, updater, &DictionaryUpdater::checkNow);
+    connect(ui->dictionaryUpdateInstallButton, &QPushButton::clicked, updater, &DictionaryUpdater::approvePending);
+    connect(ui->dictionaryUpdateSources, &QLabel::linkActivated, this, [this] { DictionaryUpdater::showSources(this); });
+    connect(ui->dictionaryUpdateMode, QOverload<int>::of(&QComboBox::currentIndexChanged), this, [this](int index) {
+        ui->dictionaryUpdateFrequency->setEnabled(index != (int)DictionaryUpdateMode::Manual);
+    });
+    refreshDictionaryUpdates();
+
     gUI->scaleWidget(this);
 
     if (!QSystemTrayIcon::isSystemTrayAvailable())
@@ -491,10 +502,30 @@ SettingsForm::~SettingsForm()
 
 void SettingsForm::show(SettingsPage page)
 {
+    selectPage(page);
+    base::show();
+}
+
+void SettingsForm::selectPage(SettingsPage page)
+{
     if (page == SettingsPage::Printing)
         ui->pagesTree->setCurrentItem(pageTreeItem(ui->pagesStack->indexOf(ui->printPage)));
+    else if (page == SettingsPage::DictionaryUpdates)
+        ui->pagesTree->setCurrentItem(pageTreeItem(ui->pagesStack->indexOf(ui->dictionaryUpdatesPage)));
+}
 
-    base::show();
+void SettingsForm::refreshDictionaryUpdates()
+{
+    const auto *updater = DictionaryUpdater::instance();
+    ui->dictionaryUpdateVocabularyDate->setText(updater->vocabularyDate());
+    ui->dictionaryUpdateKanjiDate->setText(updater->kanjiDate());
+    ui->dictionaryUpdateRadicalDate->setText(updater->radicalDate());
+    ui->dictionaryUpdateLastChecked->setText(updater->lastChecked());
+    ui->dictionaryUpdateStatus->setText(updater->status());
+    ui->dictionaryUpdateCheckButton->setEnabled(!updater->isChecking());
+    ui->dictionaryUpdateInstallButton->setVisible(updater->canApprove());
+    ui->dictionaryUpdateInstallButton->setText(updater->needsReview() ?
+        tr("Review on next launch") : tr("Install on next launch"));
 }
 
 void SettingsForm::reset()
@@ -584,6 +615,10 @@ void SettingsForm::reset()
     ui->backupEdit->setText(QString::number(Settings::data.backupcnt));
     ui->backupDaysEdit->setText(QString::number(Settings::data.backupskip));
     ui->backupFolderEdit->setText(QDir::toNativeSeparators(Settings::data.location));
+    ui->dictionaryUpdateMode->setCurrentIndex((int)Settings::data.dictionaryUpdateMode);
+    ui->dictionaryUpdateFrequency->setCurrentIndex((int)Settings::data.dictionaryUpdateFrequency);
+    ui->dictionaryUpdateFrequency->setEnabled(Settings::data.dictionaryUpdateMode != DictionaryUpdateMode::Manual);
+    refreshDictionaryUpdates();
 
     ((SitesListModel*)ui->sitesTable->model())->reset();
     ui->sitesTable->setCurrentRow(0);
@@ -853,6 +888,8 @@ void SettingsForm::applyClicked()
         Settings::data.location.resize(Settings::data.location.size() - 1);
     if (Settings::data.location == ZKanji::userFolder() + "/data")
         Settings::data.location.clear();
+    Settings::data.dictionaryUpdateMode = (DictionaryUpdateMode)ui->dictionaryUpdateMode->currentIndex();
+    Settings::data.dictionaryUpdateFrequency = (DictionaryUpdateFrequency)ui->dictionaryUpdateFrequency->currentIndex();
 
     ((SitesListModel*)ui->sitesTable->model())->apply();
 
@@ -1018,6 +1055,7 @@ void SettingsForm::applyClicked()
     gUI->applySettings();
 
     Settings::saveIniFile();
+    refreshDictionaryUpdates();
 }
 
 void SettingsForm::on_backupFolderButton_clicked()

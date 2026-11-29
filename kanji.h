@@ -40,6 +40,7 @@ public:
     KanjiRadicalList();
     virtual ~KanjiRadicalList();
 
+    void swap(KanjiRadicalList &other);
     void loadLegacy(QDataStream &stream, int version);
     void load(QDataStream &stream);
     void save(QDataStream &stream) const;

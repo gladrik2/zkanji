@@ -2005,7 +2005,7 @@ void WordGroups::applyChanges(const std::map<int, int> &changes)
     for (auto it = wordsgroups.begin(); it != wordsgroups.end(); ++it)
     {
         auto ch = changes.find(it->first);
-        if (ch->second != -1)
+        if (ch != changes.end() && ch->second != -1)
         {
             std::forward_list<WordGroup*> &tmplist = tmp[ch->second];
             if (tmplist.empty())
@@ -2163,7 +2163,7 @@ void WordGroups::fixWordsGroups()
             WordGroup *g = cat->items(ix);
             for (int iy = 0, siy = tosigned(g->size()); iy != siy; ++iy)
             {
-                auto wg = groupsOfWord(g->indexes(iy));
+                auto &wg = groupsOfWord(g->indexes(iy));
                 wg.push_front(g);
             }
         }

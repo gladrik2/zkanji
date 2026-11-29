@@ -212,93 +212,67 @@ bool ImportReplaceForm::init()
             throw "Cannot import old file format";
     }
 
-    // Bring over the originals list to the new dictionary, updating the dictionary as
-    // necessary. User added words not in the new dictionary are added to it. Added or
-    // modified words with corresponding word in new dictionary are added as modifying words.
-    // Modified words not in the new dictionary are ignored. When bringing over originals
-    // from old version, their inf and freq are taken from the new dictionary.
-
-    for (int ix = 0, siz = tosigned(ZKanji::originals.size()); owndir && ix != siz; ++ix)
-    {
-        const OriginalWord *o = ZKanji::originals.items(ix);
-        if (o->change != OriginalWord::Added && o->change != OriginalWord::Modified)
-            continue;
-
-        int wix = newdir->findKanjiKanaWord(o->kanji, o->kana);
-
-        // Ignore if it was just modified and the new dict does not have it.
-        if (wix == -1 && o->change == OriginalWord::Modified)
-            continue;
-
-        WordEntry *w = olddir->wordEntry(o->index);
-
-        // Add word if necessary.
-        if (wix == -1)
-        {
-            wix = newdir->addWordCopy(w, false);
-            orig.createAdded(wix, o->kanji.data(), o->kana.data());
-            continue;
-        }
-
-        WordEntry *nw = newdir->wordEntry(wix);
-        uint oldinf = w->inf;
-        ushort oldfreq = w->freq;
-
-        // The inf and freq of the old word can differ, but it should have no consequence when
-        // checking whether it matches the new word, or when updating the dictionary. It's
-        // restored below.
-        if (olddir->pre2015())
-        {
-            w->inf = nw->inf;
-            w->freq = nw->freq;
-        }
-        if (ZKanji::sameWord(w, nw))
-            continue;
-
-        orig.createModified(wix, nw);
-        newdir->cloneWordData(wix, w, false, false);
-
-        if (olddir->pre2015())
-        {
-            w->inf = oldinf;
-            w->freq = oldfreq;
-        }
-    }
-
-    ui->dict->setDictionary(newdir);
-
-    std::vector<int> l;
-
-    // Creating word index mapping of words (that were added to groups, study data etc.) of
-    // the original dictionary to indexes in the new dictionary. Result in list is:
-    // [old word index, new word index]. The new word index is set to -1 if the same word is
-    // not found.
-    olddir->listUsedWords(l);
-    list = newdir->mapWords(olddir, l);
+    prepareUpdate(olddir, newdir, orig, list);
     dlg.hide();
-
-    // Fill l to contain words in need of a replacement.
-    std::vector<int>().swap(l);
-    int ix = 0;
-    for (auto p : list)
-    {
-        if (p.second == -1)
-            l.push_back(p.first);
-        ++ix;
-    }
-    if (l.empty())
-        return false;
-
-    std::vector<int> results;
-    std::swap(results, l);
-    model->setWordList(olddir, std::move(results));
-    ui->missingTable->setCurrentRow(0);
-
-    //show();
-
-    return true;
+    return showMissingWords();
 }
 
+void ImportReplaceForm::prepareUpdate(Dictionary *current, Dictionary *replacement,
+    OriginalWordsList &originals, std::map<int, int> &changes)
+{
+    for (int ix = 0, size = tosigned(ZKanji::originals.size()); ix != size; ++ix)
+    {
+        const OriginalWord *original = ZKanji::originals.items(ix);
+        WordEntry *word = current->wordEntry(original->index);
+        int index = replacement->findKanjiKanaWord(original->kanji, original->kana);
+        if (index == -1)
+        {
+            // An edited word removed upstream is still a personal dictionary entry.
+            index = replacement->addWordCopy(word, false);
+            originals.createAdded(index, original->kanji.data(), original->kana.data());
+            continue;
+        }
 
-//-------------------------------------------------------------
+        WordEntry *updated = replacement->wordEntry(index);
+        WordEntry edit = *word;
+        if (current->pre2015())
+        {
+            edit.inf = updated->inf;
+            edit.freq = updated->freq;
+        }
+        if (!ZKanji::sameWord(&edit, updated))
+        {
+            originals.createModified(index, updated);
+            replacement->cloneWordData(index, &edit, false, false);
+        }
+    }
 
+    std::vector<int> used;
+    current->listUsedWords(used);
+    changes = replacement->mapWords(current, used);
+}
+
+bool ImportReplaceForm::reviewUpdate(std::map<int, int> &changes)
+{
+    list.swap(changes);
+    if (showMissingWords())
+        showModal();
+    bool accepted = ui->missingTable->currentRow() == -1;
+    list.swap(changes);
+    return accepted;
+}
+
+bool ImportReplaceForm::showMissingWords()
+{
+    std::vector<int> missing;
+    for (const auto &mapping : list)
+        if (mapping.second == -1)
+            missing.push_back(mapping.first);
+    if (missing.empty())
+        return false;
+
+    ui->dict->setDictionary(newdir);
+    model->setWordList(olddir, std::move(missing));
+    ui->missingTable->setCurrentRow(0);
+    return true;
+}

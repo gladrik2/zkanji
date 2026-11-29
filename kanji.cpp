@@ -773,6 +773,12 @@ void KanjiRadicalList::doGetWord(int index, QStringList &texts) const
     throw "We shouldn't be here...";
 }
 
+void KanjiRadicalList::swap(KanjiRadicalList &other)
+{
+    base::swap(other);
+    std::swap(list, other.list);
+}
+
 void KanjiRadicalList::load(QDataStream &stream)
 {
     clear();

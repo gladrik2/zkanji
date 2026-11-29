@@ -551,6 +551,7 @@ public:
 
     virtual void clear() override;
 
+    void swap(WordCommonsTree &other);
     void loadLegacy(QDataStream &stream, int version);
     void load(QDataStream &stream);
 
@@ -789,7 +790,10 @@ public:
 
     // Saves the user data, including changed dictionary words for the main dictionary.
     // Updates user data modified status to false.
-    Error saveUserData(const QString &filename);
+    Error saveUserData(const QString &filename, const OriginalWordsList *updatedOriginals = nullptr);
+
+    // Copies and migrates user data to a new dictionary without changing the source.
+    void copyUserDataForUpdate(Dictionary *source, std::map<int, int> &changes);
 
     // Writes an export file of user data that can be imported later.  Pass the kanji groups
     // to write in kgroups and the words groups to write in wgroups. Set kexamples to true to

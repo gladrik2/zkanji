@@ -232,6 +232,10 @@ public:
     // failure.
     Dictionary* importDict(QString path, bool full);
 
+    // Full dictionary import in the updater process, which owns its kanji and JLPT data.
+    Dictionary* importDictionaryUpdate(const QString &path);
+    QString importError() const;
+
     // Reads zkanji exported dictionary file from path, and returns a dictionary made from the
     // file contents. Returns null on failure.
     Dictionary* importFromExport(QString path);
@@ -412,6 +416,8 @@ private:
     QString path;
     QString outpath;
     bool fullimport;
+    bool backgroundImport = false;
+    QString errorText;
 
     int stepcnt;
     int step;

@@ -1454,6 +1454,8 @@ void ZKanjiForm::fillMainMenu()
 
         QMenu *datamenu = filemenu->addMenu(tr("&Database update"));
 
+        a = datamenu->addAction(tr("Check for dictionary &updates..."));
+        connect(a, &QAction::triggered, gUI, &GlobalUI::showDictionaryUpdates);
         a = datamenu->addAction(tr("Import &base dictionary..."));
         connect(a, &QAction::triggered, gUI, &GlobalUI::importBaseDict);
         a = datamenu->addAction(tr("Import &example sentences..."));
@@ -1619,8 +1621,10 @@ void ZKanjiForm::retranslateMainMenu()
         datamenu->setText(tr("&Database update"));
 
         QAction *a = datamenu->menu()->actions().at(0);
-        a->setText(tr("Import &base dictionary..."));
+        a->setText(tr("Check for dictionary &updates..."));
         a = datamenu->menu()->actions().at(1);
+        a->setText(tr("Import &base dictionary..."));
+        a = datamenu->menu()->actions().at(2);
         a->setText(tr("Import &example sentences..."));
 
         QAction *inmenu = filemenu->menu()->actions().at(1);

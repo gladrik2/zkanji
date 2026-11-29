@@ -7,8 +7,14 @@
 #ifndef DATASETTINGS_H
 #define DATASETTINGS_H
 
+enum class DictionaryUpdateMode { Ask, Automatic, Manual };
+enum class DictionaryUpdateFrequency { Daily, Weekly, Monthly };
+
 struct DataSettings
 {
+    DictionaryUpdateMode dictionaryUpdateMode = DictionaryUpdateMode::Ask;
+    DictionaryUpdateFrequency dictionaryUpdateFrequency = DictionaryUpdateFrequency::Monthly;
+
     // Whether to have a timer checking if the data changed at given intervals and saving if
     // it did.
     bool autosave = false;

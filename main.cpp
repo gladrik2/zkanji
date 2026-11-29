@@ -35,6 +35,7 @@
 #include "words.h"
 #include "kanji.h"
 #include "importreplaceform.h"
+#include "dictionaryupdater.h"
 #include "globalui.h"
 #include "sentences.h"
 #include "kanjistrokes.h"
@@ -388,6 +389,8 @@ namespace
     {
         // Creating and loading main dictionary.
         Dictionary *d = ZKanji::addDictionary();
+        auto *updater = DictionaryUpdater::instance();
+        const QString active = importolddata ? QString() : updater->activeDirectory();
         bool userdir = false;
         // Dictionary data file extension. Different when loading legacy data. Only used when
         // the file we look for is on the loadFolder() location. When loading data from the
@@ -399,7 +402,7 @@ namespace
         QString exuser = "zkuser";
         try
         {
-            d->loadBaseFile(ZKanji::appFolder() + "/data/zdict.zkj");
+            d->loadBaseFile((active.isEmpty() ? ZKanji::appFolder() + "/data" : active) + "/zdict.zkj");
 
             // pre2015 program version string is set here, but overwritten in loadFile() if
             // only the zkj is the old version. It must be checked at both places.
@@ -407,7 +410,12 @@ namespace
 
             if (!oldver)
             {
-                if (!importolddata && QFileInfo::exists(ZKanji::userFolder() + "/data/English.zkdict"))
+                if (!active.isEmpty())
+                {
+                    d->loadFile(active + "/English.zkj", true, false);
+                    userdir = true;
+                }
+                else if (!importolddata && QFileInfo::exists(ZKanji::userFolder() + "/data/English.zkdict"))
                 {
                     userdir = true;
                     d->loadFile(ZKanji::loadFolder() + "/data/English.zkdict", true, false);
@@ -443,7 +451,13 @@ namespace
 
         try
         {
-            if (userdir && QFileInfo::exists(ZKanji::loadFolder() % "/data/English." % exuser))
+            if (!active.isEmpty())
+            {
+                if (!QFileInfo(updater->userDataPath()).isReadable())
+                    throw ZException("Could not read the active dictionary's study data.");
+                d->loadUserDataFile(updater->userDataPath(), true);
+            }
+            else if (userdir && QFileInfo::exists(ZKanji::loadFolder() % "/data/English." % exuser))
                 d->loadUserDataFile(ZKanji::loadFolder() % "/data/English." % exuser, true);
         }
         catch (const ZException &e)
@@ -455,13 +469,10 @@ namespace
             showAndQuit(qApp->translate("", "Startup Error"), qApp->translate("", "Failed to load user groups for the main dictionary."));
         }
 
-        ZKanji::elements()->applyElements();
-
-
         // Main dictionary loaded. Checking whether the installed dictionary and the loaded
         // dictionaries are the same. If this is not the case, the new installed dictionary
         // replaces the old one.
-        if (userdir)
+        if (userdir && active.isEmpty())
         {
             QDateTime wdate = Dictionary::fileWriteDate(ZKanji::appFolder() + "/data/English.zkj");
             if (!wdate.isValid())
@@ -521,6 +532,10 @@ namespace
                 }
             }
         }
+
+        if (!importolddata)
+            updater->installPending();
+        ZKanji::elements()->applyElements();
 
 
         // Looking for other dictionaries.
@@ -758,6 +773,9 @@ int main(int argc, char **argv)
 
     QStringList args = a.arguments();
 
+    if (args.size() == 3 && args.at(1) == "--build-dictionary-update")
+        return DictionaryUpdater::buildUpdate(args.at(2));
+
     if (args.contains("--help") || args.contains("-h") || args.contains("-?") || args.contains("/help") || args.contains("/h") || args.contains("/?"))
     {
         QTextStream out(stdout);
@@ -977,6 +995,7 @@ int main(int argc, char **argv)
 
         gUI->createWindow(true);
         gUI->applySettings();
+        DictionaryUpdater::instance()->start();
 
         a.postEvent(gUI, new StartEvent, INT_MIN);
 

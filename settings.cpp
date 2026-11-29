@@ -371,6 +371,8 @@ namespace Settings
         ini.setValue("data/backupcount", data.backupcnt);
         ini.setValue("data/backupskip", data.backupskip);
         ini.setValue("data/location", data.location);
+        ini.setValue("dictionaryUpdates/mode", (int)data.dictionaryUpdateMode);
+        ini.setValue("dictionaryUpdates/frequency", (int)data.dictionaryUpdateFrequency);
 
         // Dictionary order
 
@@ -1165,6 +1167,12 @@ namespace Settings
         if (ok && val >= 1 && val <= 100)
             data.backupskip = val;
         data.location = ini.value("data/location", QString()).toString();
+        val = ini.value("dictionaryUpdates/mode", (int)DictionaryUpdateMode::Ask).toInt(&ok);
+        if (ok && val >= 0 && val <= (int)DictionaryUpdateMode::Manual)
+            data.dictionaryUpdateMode = (DictionaryUpdateMode)val;
+        val = ini.value("dictionaryUpdates/frequency", (int)DictionaryUpdateFrequency::Monthly).toInt(&ok);
+        if (ok && val >= 0 && val <= (int)DictionaryUpdateFrequency::Monthly)
+            data.dictionaryUpdateFrequency = (DictionaryUpdateFrequency)val;
     }
 
     void loadDictionaryOrder()

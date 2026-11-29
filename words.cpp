@@ -6,6 +6,7 @@
 
 #include <QFile>
 #include <QFileInfo>
+#include <QSaveFile>
 #include <QTextStream>
 #include <QMessageBox>
 #include <QStringBuilder>
@@ -37,6 +38,7 @@
 #include "globalui.h"
 #include "zstrings.h"
 #include "datasettings.h"
+#include "dictionaryupdater.h"
 #include "sentences.h"
 #include "zui.h"
 
@@ -334,31 +336,33 @@ namespace ZKanji
                     return;
                 }
 
-                // TO-DO: get rid of the zkd copy of the main dictionary. The installer should install some other file name
-                // and replace the base dictionary after the user data update.
-
-                // The main dictionary data should be an exact copy of the file in the program folder.
-                bool exists = QFileInfo::exists(userFolder() + "/data/English.zkdict");
-                QDateTime basedate = Dictionary::fileWriteDate(ZKanji::appFolder() + "/data/English.zkj");
-                QDateTime writtendate = exists ? Dictionary::fileWriteDate(userFolder() + "/data/English.zkdict") : QDateTime();
-                if (!exists || basedate != writtendate)
+                const auto updater = DictionaryUpdater::instance();
+                const QString active = updater->activeDirectory();
+                if (active.isEmpty())
                 {
-                    if (exists)
+                    // Keep the dictionary that matches the loaded user data, including when
+                    // the user deferred a bundled dictionary upgrade at startup.
+                    const QString stored = userFolder() + "/data/English.zkdict";
+                    const QString bundled = appFolder() + "/data/English.zkj";
+                    if (!QFileInfo::exists(stored))
                     {
-                        if (!QFile::remove(userFolder() + "/data/English.zkdict"))
+                        if (Dictionary::fileWriteDate(bundled) != d->lastWriteDate() || !QFile::copy(bundled, stored))
                         {
-                            QMessageBox::warning(nullptr, "zkanji", qApp->translate("", "Couldn't save base dictionary in user folder. Make sure the folder exists and is not read-only, and the old file is not write protected."), QMessageBox::Ok);
+                            QMessageBox::warning(nullptr, "zkanji", qApp->translate("", "Couldn't copy the base dictionary to the user folder."));
                             continue;
                         }
+                        d->setToUserModified();
                     }
-
-                    if (!QFile::copy(appFolder() + "/data/English.zkj", userFolder() + "/data/English.zkdict"))
+                    else if (Dictionary::fileWriteDate(stored) != d->lastWriteDate())
                     {
-                        QMessageBox::warning(nullptr, "zkanji", qApp->translate("", "Couldn't copy base dictionary to user folder. Make sure the folder exists and is not read-only, and the old file is not write protected."), QMessageBox::Ok);
+                        QMessageBox::warning(nullptr, "zkanji", qApp->translate("", "The dictionary in the user folder has changed. The matching study data could not be saved."));
                         continue;
                     }
-                    d->setToUserModified();
                 }
+
+                if ((forced || d->isUserModified()) && !d->saveUserData(updater->userDataPath()))
+                    QMessageBox::warning(nullptr, "zkanji", qApp->translate("", "Couldn't save study data for the English dictionary. %1").arg(Error::last()));
+                continue;
             }
             else if (forced || d->isModified())
             {
@@ -462,7 +466,14 @@ namespace ZKanji
         }
 
         bool fail = false;
-        fail = QFile::exists(ZKanji::userFolder() + "/data/English.zkuser") && !QFile::copy(ZKanji::userFolder() + "/data/English.zkuser", dir.absolutePath() + "/Engilsh.zkuser");
+        const auto updater = DictionaryUpdater::instance();
+        const QString englishUserData = updater->userDataPath();
+        fail = QFile::exists(englishUserData) && !QFile::copy(englishUserData, dir.absoluteFilePath("English.zkuser"));
+        const QString active = updater->activeDirectory();
+        if (!fail && !active.isEmpty())
+            fail = !QFile::copy(active + "/English.zkj", dir.absoluteFilePath("English.zkdict")) ||
+                !QFile::copy(active + "/zdict.zkj", dir.absoluteFilePath("zdict.zkj")) ||
+                !QFile::copy(active + "/sources.json", dir.absoluteFilePath("sources.json"));
         fail = (QFile::exists(ZKanji::userFolder() + "/data/student.zkp") && !QFile::copy(ZKanji::userFolder() + "/data/student.zkp", dir.absolutePath() + "/student.zkp")) || fail;
 
         for (int ix = 1, siz = ZKanji::dictionaryCount(); !fail && ix != siz; ++ix)
@@ -2339,6 +2350,12 @@ void WordCommonsTree::clear()
     base::clear();
 }
 
+void WordCommonsTree::swap(WordCommonsTree &other)
+{
+    base::swap(other);
+    std::swap(list, other.list);
+}
+
 void WordCommonsTree::load(QDataStream &stream)
 {
     quint32 cnt;
@@ -2946,7 +2963,7 @@ void Dictionary::loadBaseFile(const QString &filename)
     QFile f(filename);
 
     if (!f.open(QIODevice::ReadOnly))
-        return;
+        throw ZException("Couldn't open base dictionary file.");
 
     QDataStream stream(&f);
     stream.setVersion(QDataStream::Qt_5_5);
@@ -3664,9 +3681,9 @@ bool Dictionary::pre2015() const
 
 Error Dictionary::saveBase(const QString &filename)
 {
-    basedate = QDateTime::currentDateTimeUtc();
+    const QDateTime writeTime = QDateTime::currentDateTimeUtc();
 
-    QFile f(filename);
+    QSaveFile f(filename);
     if (!f.open(QIODevice::WriteOnly))
         return Error(Error::Access);
 
@@ -3684,7 +3701,7 @@ Error Dictionary::saveBase(const QString &filename)
 
         errorcode = 2;
 
-        stream << make_zdate(basedate);
+        stream << make_zdate(writeTime);
         stream << make_zstr(prgversion, ZStrFormat::Byte);
 
         errorcode = 3;
@@ -3772,6 +3789,10 @@ Error Dictionary::saveBase(const QString &filename)
         return Error(Error::Write, errorcode);
     }
 
+    if (stream.status() != QDataStream::Ok || !f.commit())
+        return Error(Error::Write, errorcode, f.errorString());
+
+    basedate = writeTime;
     return Error();
 }
 
@@ -3780,13 +3801,13 @@ Error Dictionary::save(const QString &filename)
     // To avoid compatibility problems later, Qt stream is only used for the simplest data
     // types.
 
-    QFile f(filename);
+    QSaveFile f(filename);
     if (!f.open(QIODevice::WriteOnly))
         return Error(Error::Access);
 
     int errorcode = 1;
 
-    writedate = QDateTime::currentDateTimeUtc();
+    const QDateTime writeTime = QDateTime::currentDateTimeUtc();
 
     QDataStream stream(&f);
     stream.setVersion(QDataStream::Qt_5_5);
@@ -3801,7 +3822,7 @@ Error Dictionary::save(const QString &filename)
 
         errorcode = 2;
 
-        stream << make_zdate(writedate);
+        stream << make_zdate(writeTime);
         prgversion = QString::fromLatin1(ZKANJI_PROGRAM_VERSION);
         stream << make_zstr(prgversion, ZStrFormat::Byte);
 
@@ -3977,21 +3998,24 @@ Error Dictionary::save(const QString &filename)
 
         stream << (quint32)(f.pos() + 4);
 
-        // Update modified status.
-        mod = false;
-        emit dictionaryModified(false);
     }
     catch (...)
     {
         return Error(Error::Write, errorcode);
     }
 
-    return true;
+    if (stream.status() != QDataStream::Ok || !f.commit())
+        return Error(Error::Write, errorcode, f.errorString());
+
+    writedate = writeTime;
+    mod = false;
+    emit dictionaryModified(false);
+    return Error();
 }
 
-Error Dictionary::saveUserData(const QString &filename)
+Error Dictionary::saveUserData(const QString &filename, const OriginalWordsList *updatedOriginals)
 {
-    QFile f(filename);
+    QSaveFile f(filename);
     if (!f.open(QIODevice::WriteOnly))
         return Error::Access;
 
@@ -4015,16 +4039,20 @@ Error Dictionary::saveUserData(const QString &filename)
 
         // Writing the original words list, consisting of words modified in the base
         // dictionary.
-        if (this == ZKanji::dictionary(0))
+        const OriginalWordsList *originals = updatedOriginals;
+        if (originals == nullptr && this == ZKanji::dictionary(0))
+            originals = &ZKanji::originals;
+        if (originals != nullptr)
         {
             stream << (quint8)1;
-            stream << (qint32)ZKanji::originals.size();
-            for (int ix = 0, siz = tosigned(ZKanji::originals.size()); ix != siz; ++ix)
+            stream << (qint32)originals->size();
+            for (int ix = 0, siz = tosigned(originals->size()); ix != siz; ++ix)
             {
-                stream << (quint8)ZKanji::originals.items(ix)->change;
-                stream << (qint32)ZKanji::originals.items(ix)->index;
+                const OriginalWord *original = originals->items(ix);
+                stream << (quint8)original->change;
+                stream << (qint32)original->index;
 
-                WordEntry *w = words[ZKanji::originals.items(ix)->index];
+                WordEntry *w = words[original->index];
 
                 stream << make_zstr(w->kanji, ZStrFormat::Byte);
                 stream << make_zstr(w->kana, ZStrFormat::Byte);
@@ -4109,11 +4137,13 @@ Error Dictionary::saveUserData(const QString &filename)
         return Error(Error::Write, errorcode);
     }
 
-    // Update modified status.
+    if (stream.status() != QDataStream::Ok || !f.commit())
+        return Error(Error::Write, errorcode, f.errorString());
+
     usermod = false;
     emit userDataModified(false);
 
-    return true;
+    return Error();
 }
 
 void Dictionary::exportUserData(const QString &filename, std::vector<KanjiGroup*> &kgroups, bool kexamples, std::vector<WordGroup*> &wgroups, bool usermeanings)
@@ -4404,11 +4434,9 @@ void Dictionary::exportDictionary(const QString &filename, bool limit, const std
     if (this == ZKanji::dictionary(0))
     {
         stream << "[Base]\n";
-        stream << QString("This file holds a compilation of the JMdict (http://www.edrdg.org/jmdict/j_jmdict.html)\n"
-            "dictionary file which is the property of The Electronic Dictionary Research and Development\n"
-            "Group, Monash University.\n"
-            "The file is made available under a Creative Commons Attribution-ShareAlike Licence (V3.0).\n"
-            "The group can be found at: http://www.edrdg.org/") << "\n\n";
+        for (const QString &line : DictionaryUpdater::attribution().split('\n'))
+            stream << "# " << line << '\n';
+        stream << '\n';
     }
     else if (!info.isEmpty())
     {
@@ -4657,6 +4685,32 @@ void Dictionary::setInfoText(QString text)
         return;
     info = text;
     setToModified();
+}
+
+void Dictionary::copyUserDataForUpdate(Dictionary *source, std::map<int, int> &changes)
+{
+    wordstudydefs.copy(&source->wordstudydefs);
+    groups->copy(source->groups);
+    decks->copy(source->decks);
+
+    for (int ix = 0, size = tosigned(kanjidata.size()); ix != size; ++ix)
+    {
+        const KanjiDictData *old = source->kanjidata[ix];
+        KanjiDictData *updated = kanjidata[ix];
+        updated->meanings = old->meanings;
+
+        std::set<int> added;
+        for (int word : old->ex)
+        {
+            int replacement = changes.at(word);
+            if (replacement != -1 && added.insert(replacement).second)
+                updated->ex.push_back(replacement);
+        }
+    }
+
+    wordstudydefs.applyChanges(changes);
+    groups->applyChanges(changes);
+    decks->applyChanges(source, changes);
 }
 
 void Dictionary::swapDictionaries(Dictionary *src, std::map<int, int> &changes)
@@ -6122,11 +6176,13 @@ void Dictionary::listUsedWords(std::vector<int> &result)
     // - words marked as kanji example
     // - user defined word study definitions
     // the list might not be full.
-    for (int ix = 0, siz = tosigned(groups->wordGroups().size()); ix != siz; ++ix)
-    {
-        auto vec = groups->wordGroups().items(ix)->getIndexes();
-        result.insert(result.end(), vec.begin(), vec.end());
-    }
+    groups->wordGroups().walkGroups([&result](GroupBase *item) {
+        auto *group = static_cast<WordGroup*>(item);
+        const auto &indexes = group->getIndexes();
+        result.insert(result.end(), indexes.begin(), indexes.end());
+        for (const WordStudyItem &word : group->studyData().indexes())
+            result.push_back(word.windex);
+    });
 
     for (int ix = 0, siz = tosigned(decks->size()); ix != siz; ++ix)
     {
