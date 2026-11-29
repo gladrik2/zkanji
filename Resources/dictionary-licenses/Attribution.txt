@@ -1,0 +1,15 @@
+zkanji compiles the Japanese–English JMdict (JMdict_e), KANJIDIC, and RADKFILE into its .zkj dictionary format. The source files are available from the Electronic Dictionary Research and Development Group (EDRDG).
+https://www.edrdg.org/pub/Nihongo/
+
+Copyright for the dictionaries is held by James William Breen and EDRDG. RADKFILE credits Michael Raine, James Breen, and EDRDG. The data is licensed under Creative Commons Attribution-ShareAlike 4.0 International.
+https://www.edrdg.org/edrdg/licence.html
+https://creativecommons.org/licenses/by-sa/4.0/
+
+KANJIDIC includes material whose contributors retain their copyright.
+Jack Halpern developed the SKIP (System of Kanji Indexing by Patterns) codes, which have their own CC BY-SA 4.0 license.
+Christian Wittern and Koichi Yasuoka contributed the Pinyin information.
+Urs App contributed the Four Corner codes and Morohashi information.
+Mark Spahn and Wolfgang Hadamitzky contributed the kanji descriptors from their dictionary.
+Charles Muller contributed the Korean readings.
+Joseph De Roo contributed the De Roo codes.
+https://www.kanji.org/dictionaries/skip_permission.htm

@@ -227,25 +227,20 @@ void WordStudy::applyChanges(const std::map<int, int> &changes)
         auto it = changes.find(tmp[ix].windex);
         if (it == changes.end() || it->second == -1 || found.count(it->second))
         {
-            if (it != changes.end())
+            int pos = tosigned(list.size());
+            for (int iy = tosigned(testitems.size()) - 1; iy != -1; --iy)
             {
-                for (int iy = tosigned(testitems.size()) - 1; iy != -1; --iy)
+                if (testitems[iy].pos > pos)
+                    --testitems[iy].pos;
+                else if (testitems[iy].pos == pos)
                 {
-                    if (testitems[iy].pos > ix)
-                        --testitems[iy].pos;
-                    else if (testitems[iy].pos == ix)
+                    testitems.erase(testitems.begin() + iy);
+                    if (state != nullptr && !state->itemRemoved(iy, testSize()))
                     {
-                        testitems.erase(testitems.begin() + iy);
-
-                        if (state != nullptr && !state->itemRemoved(iy, testSize()))
-                        {
-                            // TODO: notify the user that the study of the group has been abandoned.
-                            // If possible in a single message about every group.
-                            state.reset();
-                        }
+                        // A suspended test can no longer continue with these items.
+                        state.reset();
                     }
                 }
-                --ix;
             }
             continue;
         }

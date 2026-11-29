@@ -367,6 +367,43 @@ void ReadingTestList::applyChanges(const std::map<int, int> &changes, const std:
     }
 }
 
+void ReadingTestList::remapKanjiReadings(const smartvector<KanjiEntry> &previousKanji)
+{
+    words.clear();
+    for (auto it = list.begin(); it != list.end();)
+    {
+        KanjiReadingItem *item = *it;
+        KanjiEntry *old = previousKanji[item->kanjiindex];
+        KanjiEntry *updated = ZKanji::kanjis[item->kanjiindex];
+        int replacement = -1;
+        if (item->reading > 0 && item->reading < ZKanji::kanjiReadingCount(old, true))
+        {
+            QString reading = ZKanji::kanjiCompactReading(old, item->reading);
+            bool on = item->reading <= tosigned(old->on.size());
+            int begin = on ? 1 : tosigned(updated->on.size()) + 1;
+            int end = on ? tosigned(updated->on.size()) + 1 : ZKanji::kanjiReadingCount(updated, true);
+            for (int ix = begin; ix < end; ++ix)
+            {
+                if (ZKanji::kanjiCompactReading(updated, ix) == reading)
+                {
+                    replacement = ix;
+                    break;
+                }
+            }
+        }
+
+        if (replacement == -1)
+            it = list.erase(it);
+        else
+        {
+            item->reading = replacement;
+            for (const KanjiReadingWord *word : item->words)
+                words.insert(word->windex);
+            ++it;
+        }
+    }
+}
+
 void ReadingTestList::copy(ReadingTestList *src)
 {
     words = src->words;
@@ -1346,6 +1383,11 @@ void WordDeck::applyChanges(Dictionary *olddict, std::map<int, int> &changes)
 #ifdef _DEBUG
     study->checkDayStats();
 #endif
+}
+
+void WordDeck::remapKanjiReadings(const smartvector<KanjiEntry> &previousKanji)
+{
+    testreadings.remapKanjiReadings(previousKanji);
 }
 
 void WordDeck::copy(WordDeck *src)

@@ -30,6 +30,7 @@
 #include "dictionaryexportform.h"
 #include "dictionaryimportform.h"
 #include "settingsform.h"
+#include "dictionaryupdater.h"
 #include "words.h"
 #include "worddeck.h"
 #include "groups.h"
@@ -1146,15 +1147,22 @@ void GlobalUI::secondAppStarted()
 void GlobalUI::importBaseDict()
 {
     NTFSPermissionGuard permissionguard;
+    auto *updater = DictionaryUpdater::instance();
+    const bool usesUpdate = !updater->activeDirectory().isEmpty();
+    if (usesUpdate && updater->isChecking())
+    {
+        QMessageBox::information(activeMainForm(), "zkanji", tr("Wait for the dictionary update check to finish before importing a local dictionary."));
+        return;
+    }
 
-    if ((QFileInfo(ZKanji::appFolder() + "/data/English.zkj").exists() && !QFileInfo(ZKanji::appFolder() + "/data/English.zkj").isWritable()) ||
-        !QFileInfo(ZKanji::appFolder() + "/data").isWritable())
+    if (!usesUpdate && ((QFileInfo(ZKanji::appFolder() + "/data/English.zkj").exists() && !QFileInfo(ZKanji::appFolder() + "/data/English.zkj").isWritable()) ||
+        !QFileInfo(ZKanji::appFolder() + "/data").isWritable()))
     {
         QMessageBox::warning(!mainforms.empty() ? mainforms[0] : nullptr, "zkanji", tr("File permissions do not allow creating and writing data files in the program's data folder."));
         return;
     }
 
-    if ((QFileInfo(ZKanji::userFolder() + "/data/English.zkdict").exists() && !QFileInfo(ZKanji::userFolder() + "/data/English.zkdict").isWritable()) || !QFileInfo(ZKanji::userFolder() + "/data").isWritable())
+    if (!usesUpdate && ((QFileInfo(ZKanji::userFolder() + "/data/English.zkdict").exists() && !QFileInfo(ZKanji::userFolder() + "/data/English.zkdict").isWritable()) || !QFileInfo(ZKanji::userFolder() + "/data").isWritable()))
     {
         QMessageBox::warning(!mainforms.empty() ? mainforms[0] : nullptr, "zkanji", tr("File permissions do not allow writing files in the user folder."));
         return;
@@ -1199,6 +1207,18 @@ void GlobalUI::importBaseDict()
     {
         hideguard.release();
         QMessageBox::warning(!mainforms.empty() ? mainforms[0] : nullptr, "zkanji", tr("The base dictionary hasn't been updated."));
+        return;
+    }
+
+    if (usesUpdate)
+    {
+        const bool staged = updater->stageLocalVocabulary(importdict.get());
+        saveguard.release();
+        hideguard.release();
+        if (staged)
+            QMessageBox::information(activeMainForm(), "zkanji", tr("The imported vocabulary will be installed the next time zkanji opens."));
+        else
+            QMessageBox::warning(activeMainForm(), "zkanji", tr("Could not prepare the imported vocabulary for installation."));
         return;
     }
 
@@ -1669,6 +1689,14 @@ void GlobalUI::showSettingsWindow()
 {
     SettingsForm *f = new SettingsForm(activeMainForm());
     f->showModal();
+}
+
+void GlobalUI::showDictionaryUpdates()
+{
+    auto *form = new SettingsForm(activeMainForm());
+    form->selectPage(SettingsPage::DictionaryUpdates);
+    DictionaryUpdater::instance()->checkNow();
+    form->showModal();
 }
 
 void GlobalUI::loadScalingSetting()

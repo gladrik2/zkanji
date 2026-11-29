@@ -297,6 +297,7 @@ public slots:
     void secondAppStarted();
 #endif
     void importBaseDict();
+    void showDictionaryUpdates();
     void importExamples();
     void importOldUserData();
 

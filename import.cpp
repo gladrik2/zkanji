@@ -28,35 +28,13 @@
 #include "jlptreplaceform.h"
 #include "generalsettings.h"
 #include "globalui.h"
+#include "dictionaryupdater.h"
 
 #include "checked_cast.h"
 
 
 extern char ZKANJI_PROGRAM_VERSION[];
 static char ZKANJI_EXAMPLES_FILE_VERSION[] = "002";
-
-// When changed: also update exportDictionary() in words.cpp.
-static const char JMDictInfoText[] = "This program uses a compilation of the <a href=\"http://www.edrdg.org/jmdict/j_jmdict.html\">JMdict</a> "
-"and <a href=\"http://nihongo.monash.edu/kanjidic.html\">KANJIDIC</a> dictionary files "
-"and <a href=\"http://nihongo.monash.edu/kradinf.html\">RADKFILE</a>, "
-"which are the property of The Electronic Dictionary Research and Development Group, Monash University.\n"
-"The files are made available under a Creative Commons Attribution-ShareAlike Licence (V3.0).\n"
-"The group can be found at: <a href=\"http://www.edrdg.org/\">http://www.edrdg.org/</a>\n"
-"\n"
-"Additional conditions applying to KANJIDIC:\n"
-"The following people have granted permission for material in KANJIDIC, for which they hold copyright "
-"to be included in the file while retaining their copyright over that material:\n"
-"Jack HALPERN: The SKIP codes. (More information below)\n"
-"Christian WITTERN and Koichi YASUOKA: The Pinyin information.\n"
-"Urs APP: the Four Corner codes and the Morohashi information.\n"
-"Mark SPAHN and Wolfgang HADAMITZKY: the kanji descriptors from their dictionary.\n"
-"Charles MULLER: the Korean readings.\n"
-"Joseph DE ROO: the De Roo codes.\n"
-"\n"
-"The SKIP(System of Kanji Indexing by Patterns) system for ordering kanji was developed by Jack Halpern "
-"(Kanji Dictionary Publishing Society at <a href=\"http://www.kanji.org/\">http://www.kanji.org/</a>), and is used with his permission. "
-"The SKIP coding system and all established SKIP codes have been placed under a Creative Commons Attribution-ShareAlike 4.0 International license.";
-
 
 //-------------------------------------------------------------
 
@@ -326,6 +304,23 @@ Dictionary* DictImport::importDict(QString p, bool full)
     return dict;
 }
 
+Dictionary* DictImport::importDictionaryUpdate(const QString &p)
+{
+    path = p;
+    step = 1;
+    stepcnt = 8;
+    lang.clear();
+    fullimport = true;
+    backgroundImport = true;
+    dict = nullptr;
+    return doImportDict() ? dict : nullptr;
+}
+
+QString DictImport::importError() const
+{
+    return errorText;
+}
+
 Dictionary* DictImport::importFromExport(QString p)
 {
     mode = Modes::Export;
@@ -432,6 +427,9 @@ bool DictImport::importUserData(const QString &p, Dictionary *d, KanjiGroupCateg
 
 bool DictImport::nextUpdate(int progress, bool forced)
 {
+    if (backgroundImport)
+        return true;
+
     if (!forced && ++counter != 100 && (progress == -1 || progress == ui->progressBar->value() || (progress != ui->progressBar->maximum() && ui->progressBar->maximum() / (progress - ui->progressBar->value()) < 2)))
         return true;
     counter = 0;
@@ -1198,7 +1196,7 @@ bool DictImport::doImportDict()
 
     //if (lang.isEmpty())
     dp->setProgramVersion();
-    dp->setInfoText(JMDictInfoText);
+    dp->setInfoText(DictionaryUpdater::attribution());
 
     //else
     //{
@@ -1355,6 +1353,11 @@ bool DictImport::importKanjidic()
             continue;
 
         KanjiEntry *k = ZKanji::addKanji(str.at(0), kindex);
+        if (!k)
+        {
+            setErrorText(tr("The kanjidic file contains a duplicate kanji."));
+            return false;
+        }
         k->jis = val;
 
         enum class States { Normal, NameKana, RadicalName, Meaning };
@@ -1590,7 +1593,7 @@ bool DictImport::importKanjidic()
         k->meanings.copy(meanings);
     }
 
-    if (ZKanji::isKanjiMissing())
+    if (ZKanji::kanjis.size() != ZKanji::kanjicount || ZKanji::isKanjiMissing())
     {
         setErrorText(tr("The kanjidic file is missing kanji which compromises the integrity of the zkanji user data."));
         return false;
@@ -1719,8 +1722,15 @@ Dictionary* DictImport::importJMdict()
     std::set<QString> notes;
 #endif
 
+    bool endFound = false;
     while (file.getLine(str))
     {
+        if (str == "</JMdict>")
+        {
+            endFound = true;
+            break;
+        }
+
         if (str != "<entry>")
         {
             if (!nextUpdate(file.pos()))
@@ -1850,7 +1860,8 @@ Dictionary* DictImport::importJMdict()
                     skip = !addSMisc(str);
                 else if (str.startsWith("<dial>&"))
                     skip = !addSDial(str);
-                else if ((lang.isEmpty() && str.startsWith("<gloss>")) || (!lang.isEmpty() && str.startsWith(QStringLiteral("<gloss xml:lang=\"%1\">").arg(lang))))
+                else if ((lang.isEmpty() && (str.startsWith("<gloss>") || str.startsWith("<gloss g_type="))) ||
+                    (!lang.isEmpty() && str.startsWith(QStringLiteral("<gloss xml:lang=\"%1\">").arg(lang))))
                     skip = !addGloss(str);
                 // Possible error in file format, skip the whole word.
                 else if (!str.startsWith("<") || str.startsWith("<ke_") || str.startsWith("<k_") || str.startsWith("<re_") || str.startsWith("<entry>") ||
@@ -1861,6 +1872,12 @@ Dictionary* DictImport::importJMdict()
 
         if (!linefound)
             saveEntry();
+    }
+
+    if (backgroundImport && (!endFound || file.error()))
+    {
+        setErrorText(tr("JMdict ended before its closing tag."));
+        return nullptr;
     }
 
 #ifdef COLLECT_WORD_DATA
@@ -1978,7 +1995,8 @@ Dictionary* DictImport::importJMdict()
                     continue;
                 wvec.push_back(ix);
 
-                ZKanji::kanjis[kix]->word_freq += w->freq;
+                if (fullimport)
+                    ZKanji::kanjis[kix]->word_freq += w->freq;
             }
             else if (!KANA(kanji[iy].unicode()) && UNICODE_J(kanji[iy].unicode()))
             {
@@ -2279,7 +2297,7 @@ bool DictImport::importJLPTN(Dictionary *d)
     }
     ui->progressBar->setValue(ui->progressBar->maximum());
 
-    if (!missing.empty())
+    if (!backgroundImport && !missing.empty())
     {
         JLPTReplaceForm *frm = new JLPTReplaceForm(this);
         frm->exec(path, d, missing);
@@ -2344,7 +2362,7 @@ bool DictImport::doImportFromExport()
                 return false;
             }
 
-            infotext = JMDictInfoText;
+            infotext = DictionaryUpdater::attribution();
             continue;
         }
         if (sname == "About")
@@ -3467,12 +3485,21 @@ bool DictImport::importRadFiles()
 
 bool DictImport::setInfoText(const QString &str)
 {
+    if (backgroundImport)
+        return true;
     ui->infoEdit->appendPlainText(str);
     return nextUpdate(-1, true);
 }
 
 void DictImport::setErrorText(const QString &str)
 {
+    errorText = file.isOpen() ? QString("%1 (%2:%3)").arg(str, QFileInfo(file.fileName()).fileName()).arg(file.lineNumber()) : str;
+    if (backgroundImport)
+    {
+        step = -1;
+        return;
+    }
+
     QString s1 = tr("An error occured during import.");
     QString s2 = tr("The operation will be aborted.");
     ui->progressLabel->setText(QString("<html><head/><body><p><span style=\"font-size:%1pt;\">%2</span></p><p><span style=\"font-size:%3pt;\">%4</span></p></body></html>").arg(Settings::scaled(12)).arg(s1).arg(Settings::scaled(9)).arg(s2));

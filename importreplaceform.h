@@ -44,6 +44,12 @@ public:
     // accepted by the user, and false on cancel.
     bool exec();
 
+    // Carries edited words forward and maps the entries used by groups and study data.
+    static void prepareUpdate(Dictionary *current, Dictionary *replacement,
+        OriginalWordsList &originals, std::map<int, int> &changes);
+
+    bool reviewUpdate(std::map<int, int> &changes);
+
     // Indexes of words in olddir from groups and study lists, and the index
     // they should be changed to in the new dictionary.
     std::map<int, int>& changes();
@@ -67,6 +73,7 @@ private:
     // on the window will be disabled. Closing the window during this time
     // shows a dialog box asking a user to abort.
     bool init();
+    bool showMissingWords();
 
     Ui::ImportReplaceForm *ui;
     DictionaryWordListItemModel *model;

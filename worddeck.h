@@ -178,6 +178,7 @@ QDataStream& operator>>(QDataStream &stream, KanjiReadingItem &r);
 
 class WordResultList;
 class Dictionary;
+struct KanjiEntry;
 
 // List of readings to be tested after a study session.
 class ReadingTestList
@@ -209,6 +210,7 @@ public:
     void applyChanges(const std::map<int, int> &changes, const std::map<int, WordDeckWord*> &mainword, const std::map<int, bool> &match);
 
     void copy(ReadingTestList *src);
+    void remapKanjiReadings(const smartvector<KanjiEntry> &previousKanji);
 
     // Called when a word was deleted from the dictionary. Words with an index above this
     // value must be updated, and the word's data removed.
@@ -406,6 +408,7 @@ public:
     // Otherwise some data will be lost. Olddict is the dictionary holding the old word
     // entries. The dictionary() is already updated.
     void applyChanges(Dictionary *olddict, std::map<int, int> &changes);
+    void remapKanjiReadings(const smartvector<KanjiEntry> &previousKanji);
 
     // Copies the deck data from source. Requests a new study deck for itself and fills the
     // deck with data copied from src as well. The owner is not changed.

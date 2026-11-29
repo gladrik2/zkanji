@@ -84,7 +84,7 @@ private:
     typedef ZAbstractListBoxModel   base;
 };
 
-enum class SettingsPage { Default, Printing };
+enum class SettingsPage { Default, Printing, DictionaryUpdates };
 
 class QTreeWidgetItem;
 class ZColorComboBox;
@@ -96,6 +96,7 @@ public:
     virtual ~SettingsForm();
 
     void show(SettingsPage page = SettingsPage::Default);
+    void selectPage(SettingsPage page);
 public slots:
     void reset();
 
@@ -148,6 +149,8 @@ private:
     // Returns the item in the pages tree from the page index of the pages stack. There's no
     // range checking in the function.
     QTreeWidgetItem* pageTreeItem(int pageindex) const;
+
+    void refreshDictionaryUpdates();
 
     Ui::SettingsForm *ui;
 

@@ -131,6 +131,11 @@
          </item>
          <item>
           <property name="text">
+           <string>Dictionary updates</string>
+          </property>
+         </item>
+         <item>
+          <property name="text">
            <string>Dictionary sites</string>
           </property>
          </item>
@@ -2453,6 +2458,114 @@
                   <height>5</height>
                  </size>
                 </property>
+               </spacer>
+              </item>
+             </layout>
+            </widget>
+            <widget class="QWidget" name="dictionaryUpdatesPage">
+             <layout class="QVBoxLayout" name="dictionaryUpdatesLayout">
+              <item>
+               <layout class="QFormLayout" name="dictionaryUpdatePreferences">
+                <item row="0" column="0">
+                 <widget class="QLabel" name="dictionaryUpdateModeLabel">
+                  <property name="text"><string>Update &amp;mode</string></property>
+                  <property name="buddy"><cstring>dictionaryUpdateMode</cstring></property>
+                 </widget>
+                </item>
+                <item row="0" column="1">
+                 <widget class="QComboBox" name="dictionaryUpdateMode">
+                  <item><property name="text"><string>Ask before installing</string></property></item>
+                  <item><property name="text"><string>Install automatically on next launch</string></property></item>
+                  <item><property name="text"><string>Check manually</string></property></item>
+                 </widget>
+                </item>
+                <item row="1" column="0">
+                 <widget class="QLabel" name="dictionaryUpdateFrequencyLabel">
+                  <property name="text"><string>Check &amp;frequency</string></property>
+                  <property name="buddy"><cstring>dictionaryUpdateFrequency</cstring></property>
+                 </widget>
+                </item>
+                <item row="1" column="1">
+                 <widget class="QComboBox" name="dictionaryUpdateFrequency">
+                  <item><property name="text"><string>Daily</string></property></item>
+                  <item><property name="text"><string>Weekly</string></property></item>
+                  <item><property name="text"><string>Monthly</string></property></item>
+                 </widget>
+                </item>
+               </layout>
+              </item>
+              <item>
+               <widget class="QGroupBox" name="installedDictionaryGroup">
+                <property name="title"><string>Installed dictionary source dates</string></property>
+                <layout class="QFormLayout" name="installedDictionaryDates">
+                 <item row="0" column="0">
+                  <widget class="QLabel" name="dictionaryUpdateVocabularyLabel">
+                   <property name="text"><string>JMdict vocabulary</string></property>
+                  </widget>
+                 </item>
+                 <item row="0" column="1"><widget class="QLabel" name="dictionaryUpdateVocabularyDate"/></item>
+                 <item row="1" column="0">
+                  <widget class="QLabel" name="dictionaryUpdateKanjiLabel">
+                   <property name="text"><string>KANJIDIC kanji</string></property>
+                  </widget>
+                 </item>
+                 <item row="1" column="1"><widget class="QLabel" name="dictionaryUpdateKanjiDate"/></item>
+                 <item row="2" column="0">
+                  <widget class="QLabel" name="dictionaryUpdateRadicalLabel">
+                   <property name="text"><string>RADKFILE radicals</string></property>
+                  </widget>
+                 </item>
+                 <item row="2" column="1"><widget class="QLabel" name="dictionaryUpdateRadicalDate"/></item>
+                 <item row="3" column="0" colspan="2">
+                  <widget class="QLabel" name="dictionaryUpdateSources">
+                   <property name="text"><string>&lt;a href="sources"&gt;Sources and licenses&lt;/a&gt;</string></property>
+                   <property name="textInteractionFlags"><set>Qt::LinksAccessibleByKeyboard|Qt::LinksAccessibleByMouse</set></property>
+                  </widget>
+                 </item>
+                </layout>
+               </widget>
+              </item>
+              <item>
+               <layout class="QFormLayout" name="dictionaryUpdateResult">
+                <item row="0" column="0">
+                 <widget class="QLabel" name="dictionaryUpdateLastCheckedLabel">
+                  <property name="text"><string>Last checked</string></property>
+                 </widget>
+                </item>
+                <item row="0" column="1"><widget class="QLabel" name="dictionaryUpdateLastChecked"/></item>
+                <item row="1" column="0">
+                 <widget class="QLabel" name="dictionaryUpdateStatusLabel">
+                  <property name="text"><string>Status</string></property>
+                 </widget>
+                </item>
+                <item row="1" column="1">
+                 <widget class="QLabel" name="dictionaryUpdateStatus">
+                  <property name="textFormat"><enum>Qt::PlainText</enum></property>
+                  <property name="wordWrap"><bool>true</bool></property>
+                 </widget>
+                </item>
+               </layout>
+              </item>
+              <item>
+               <layout class="QHBoxLayout" name="dictionaryUpdateButtons">
+                <item>
+                 <widget class="QPushButton" name="dictionaryUpdateCheckButton">
+                  <property name="text"><string>&amp;Check now</string></property>
+                 </widget>
+                </item>
+                <item><widget class="QPushButton" name="dictionaryUpdateInstallButton"/></item>
+                <item>
+                 <spacer name="dictionaryUpdateButtonSpacer">
+                  <property name="orientation"><enum>Qt::Horizontal</enum></property>
+                  <property name="sizeHint" stdset="0"><size><width>40</width><height>0</height></size></property>
+                 </spacer>
+                </item>
+               </layout>
+              </item>
+              <item>
+               <spacer name="dictionaryUpdatesBottomSpacer">
+                <property name="orientation"><enum>Qt::Vertical</enum></property>
+                <property name="sizeHint" stdset="0"><size><width>0</width><height>40</height></size></property>
                </spacer>
               </item>
              </layout>
@@ -5919,6 +6032,11 @@
   <tabstop>backupDaysEdit</tabstop>
   <tabstop>backupFolderEdit</tabstop>
   <tabstop>backupFolderButton</tabstop>
+  <tabstop>dictionaryUpdateMode</tabstop>
+  <tabstop>dictionaryUpdateFrequency</tabstop>
+  <tabstop>dictionaryUpdateSources</tabstop>
+  <tabstop>dictionaryUpdateCheckButton</tabstop>
+  <tabstop>dictionaryUpdateInstallButton</tabstop>
   <tabstop>siteNameEdit</tabstop>
   <tabstop>siteUrlEdit</tabstop>
   <tabstop>siteLockButton</tabstop>

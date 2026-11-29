@@ -1,4 +1,19 @@
 <RCC>
+    <qresource prefix="/dictionary-import">
+        <file alias="kanjiorder.txt">../dataimports/kanjiorder.txt</file>
+        <file alias="radkelement.txt">../dataimports/radkelement.txt</file>
+        <file alias="zradfile.txt">../dataimports/zradfile.txt</file>
+        <file alias="JLPTNData.txt">../dataimports/JLPTNData.txt</file>
+    </qresource>
+    <qresource prefix="/dictionary-licenses">
+        <file alias="Sources.html">dictionary-licenses/Sources.html</file>
+        <file alias="Attribution.txt">dictionary-licenses/Attribution.txt</file>
+        <file alias="EDRDG-license.html">dictionary-licenses/EDRDG-license.html</file>
+        <file alias="CC-BY-SA-4.0.txt">dictionary-licenses/CC-BY-SA-4.0.txt</file>
+        <file alias="JMdict-documentation.html">dictionary-licenses/JMdict-documentation.html</file>
+        <file alias="KANJIDIC-documentation.html">dictionary-licenses/KANJIDIC-documentation.html</file>
+        <file alias="RADKFILE-documentation.html">dictionary-licenses/RADKFILE-documentation.html</file>
+    </qresource>
     <qresource prefix="/">
         <file>togroup.svg</file>
         <file>paperclip.svg</file>

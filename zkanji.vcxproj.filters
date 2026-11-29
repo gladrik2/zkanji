@@ -857,10 +857,19 @@
     <ClCompile Include="GeneratedFiles\Debug\moc_dictionarytextform.cpp">
       <Filter>Generated Files\Debug</Filter>
     </ClCompile>
+    <ClCompile Include="GeneratedFiles\Debug\moc_dictionaryupdater.cpp">
+      <Filter>Generated Files\Debug</Filter>
+    </ClCompile>
     <ClCompile Include="dictionarytextform.cpp">
       <Filter>Code\Files with .ui\Source Files</Filter>
     </ClCompile>
+    <ClCompile Include="dictionaryupdater.cpp">
+      <Filter>Code\General\Source Files</Filter>
+    </ClCompile>
     <ClCompile Include="GeneratedFiles\Release\moc_dictionarytextform.cpp">
+      <Filter>Generated Files\Release</Filter>
+    </ClCompile>
+    <ClCompile Include="GeneratedFiles\Release\moc_dictionaryupdater.cpp">
       <Filter>Generated Files\Release</Filter>
     </ClCompile>
     <ClCompile Include="selectdictionarydialog.cpp">
@@ -1344,6 +1353,9 @@
     </CustomBuild>
     <CustomBuild Include="dictionarytextform.h">
       <Filter>Code\Files with .ui\Header Files</Filter>
+    </CustomBuild>
+    <CustomBuild Include="dictionaryupdater.h">
+      <Filter>Code\General\Header Files</Filter>
     </CustomBuild>
     <CustomBuild Include="selectdictionarydialog.ui">
       <Filter>Form Files</Filter>
