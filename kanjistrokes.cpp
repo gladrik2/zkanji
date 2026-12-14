@@ -1136,6 +1136,28 @@ Stroke StrokeList::dissect(const Stroke &src)
 //-------------------------------------------------------------
 
 
+void StrokePosition::load(QDataStream &stream)
+{
+    // The file uses BitArray's byte-sized bit count followed by packed bytes,
+    // least significant bit first. Consume the entire record even if it has
+    // more than 16 bits, and ignore padding in shorter records.
+    quint8 bitCount = 0;
+    stream >> bitCount;
+    const int byteCount = (bitCount + 7) / 8;
+    quint8 bytes[32] = {};
+    if (stream.status() != QDataStream::Ok ||
+        (byteCount != 0 && stream.readRawData(reinterpret_cast<char*>(bytes), byteCount) != byteCount))
+        throw ZException("Incomplete stroke position data.");
+
+    mask = bytes[0] | (bytes[1] << 8);
+    if (bitCount < 16)
+        mask &= (1u << bitCount) - 1;
+}
+
+
+//-------------------------------------------------------------
+
+
 bool surroundingPattern(KanjiPattern p)
 {
     return p == KanjiPattern::Ebl || p == KanjiPattern::Eblt || p == KanjiPattern::Elt || p == KanjiPattern::Eltr ||
@@ -2608,7 +2630,7 @@ void KanjiElementList::loadVariantNames(QDataStream &stream)
     }
 }
 
-int KanjiElementList::posDiff(const BitArray &p1, const BitArray &p2)
+int KanjiElementList::posDiff(const StrokePosition &p1, const BitArray &p2)
 {
     int diff = 0;
 

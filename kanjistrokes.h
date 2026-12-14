@@ -464,10 +464,21 @@ struct ElementVariant
     fastarray<ElementStroke> strokes;
 };
 
+// One stored relation between two model strokes. The recognizer tests 16
+// positions, so each relation fits inline without a separate bit array.
+class StrokePosition
+{
+public:
+    void load(QDataStream &stream);
+    bool toggled(unsigned int index) const { return index < 16 && (mask & (1u << index)) != 0; }
+private:
+    quint16 mask = 0;
+};
+
 struct RecognizerData
 {
     RecognizerComparison data;
-    fastarray<BitArray> pos;
+    fastarray<StrokePosition> pos;
 };
 
 enum class KanjiPattern { Undef, Ebl, Eblt, Elt, Eltr, Etr, Erbl, Ew, Elr, W, H2, H3, V2, V3, V4, T, C, B, X, Hira, Kata,
@@ -710,8 +721,8 @@ private:
     // not kanji.
     void loadVariantNames(QDataStream &stream);
 
-    // Difference in position betwee two position bit arrays. Used in handwriting recognition.
-    int posDiff(const BitArray &p1, const BitArray &p2);
+    // Compare the stored stroke position with the position in the user's drawing.
+    int posDiff(const StrokePosition &p1, const BitArray &p2);
 
     // File version after loading.
     int version;
